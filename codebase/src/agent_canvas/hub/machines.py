@@ -98,16 +98,40 @@ class Machines:
             for machine in list(self.machines.values()):
                 self._drop(machine)
 
+    def _local(self, session_id: Any) -> bool:
+        """Whether this hub holds ``session_id`` itself.
+
+        A synced project folder can give another machine's hub a copy of this
+        hub's session; this hub's own session always wins.
+        """
+        try:
+            self.state.session_of(session_id)
+        except (KeyError, TypeError):
+            return False
+        return True
+
     def tabs(self) -> list[dict[str, Any]]:
         """Return the remote sessions' tabs, machine by machine."""
-        return [t for m in self.machines.values() for t in m.sessions]
+        return [
+            t
+            for m in self.machines.values()
+            for t in m.sessions
+            if not self._local(t["id"])
+        ]
 
     def closed(self) -> list[dict[str, Any]]:
         """Return the remote closed tabs, machine by machine."""
-        return [t for m in self.machines.values() for t in m.closed]
+        return [
+            t
+            for m in self.machines.values()
+            for t in m.closed
+            if not self._local(t["id"])
+        ]
 
     def owner_of(self, session_id: Any) -> Machine | None:
         """Return the machine that holds ``session_id``, or None for this one."""
+        if self._local(session_id):
+            return None
         for machine in self.machines.values():
             if any(t["id"] == session_id for t in machine.sessions + machine.closed):
                 return machine
@@ -133,7 +157,11 @@ class Machines:
                 for pane in tab["panes"]
                 if pane.get("session")
             }
-            other = [t["id"] for t in machine.sessions if t["id"] not in paired]
+            other = [
+                t["id"]
+                for t in machine.sessions
+                if t["id"] not in paired and not self._local(t["id"])
+            ]
             machines.append(
                 {
                     **entry,

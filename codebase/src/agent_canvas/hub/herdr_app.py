@@ -341,7 +341,11 @@ class HerdrApp:
     def _remote_session(
         self, machine: str, terminal: str, app: str | None
     ) -> str | None:
-        """Pair a remote terminal; the pid the core reports is current, so only a new pid reads the file."""
+        """Pair a remote terminal; a pid already paired reads no file again.
+
+        A file not yet written (Claude just started) is read again at the next
+        poll, so the pane pairs as soon as Claude writes it (#3).
+        """
         if not app:
             return None
         try:
@@ -351,11 +355,14 @@ class HerdrApp:
         except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
             return None
         if self._remote.get(terminal, (None,))[0] != pid:
+            self._remote.pop(terminal, None)
             home = self._home(machine)
             if not home:
                 return None
             data = self._remote_file(machine, f"{home}/.claude/sessions/{pid}.json")
-            self._remote[terminal] = (pid, data.get("sessionId"))
+            if not data.get("sessionId"):
+                return None
+            self._remote[terminal] = (pid, data["sessionId"])
         return self._remote[terminal][1]
 
     def _run(self, argv: list[str]) -> str:

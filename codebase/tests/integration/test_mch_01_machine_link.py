@@ -343,6 +343,49 @@ def test_mch_04_port_clash_and_no_canvas_say_why(link: Link, hub: HubHandle) -> 
     assert missing["detail"] == "agent-canvas is not installed on rem."
 
 
+def test_mch_06_a_synced_copy_of_this_hubs_session_stays_this_hubs(
+    link: Link, hub: HubHandle, tmp_path: Path
+) -> None:
+    # turbo-sync copies a project's session folders, so the remote hub can hold the
+    # same session id as this hub (an old copy); this hub's own session wins.
+    made = httpx.post(
+        f"{hub.base_url}/api/sessions",
+        headers=hub.key_headers,
+        json={"project": str(tmp_path)},
+    ).json()
+    shared = made["session"]
+    (Path(made["folder"]) / "laptop.html").write_text("<p>this hub</p>")
+    window = Window(hub)
+    window.wait(in_state("online"))
+    project = link.folder / "proj"
+    project.mkdir(exist_ok=True)
+    services = link.remote.app.state.services
+    copy = link.remote.on_loop(
+        lambda: services.registry.create(shared, str(project), "agent", None)
+    )
+    (services.registry.folder_of(copy) / "page.html").write_text("<p>old copy</p>")
+    remote_id, _ = link.session()  # the remote hub sends its tabs, the copy among them
+    tabs = window.wait(with_session(remote_id))
+    entries = [t for t in tabs["sessions"] if t["id"] == shared]
+    assert [t["machine"] for t in entries] == [None]
+
+    owner = {"Cookie": window.cookie, "Origin": hub.base_url}
+    got = httpx.get(f"{hub.base_url}/api/sessions/{shared}", headers=owner).json()
+    assert got["project"] == str(tmp_path)
+    comment = {
+        "page": "laptop.html", "kind": "rect", "text": "stays here",
+        "anchor": {"space": "page-px", "x": 1, "y": 1, "w": 20, "h": 20,
+                   "fx": 0, "fy": 0, "fw": 0.1, "fh": 0.1},
+        "target": {"canvas_id": None, "selector": "html", "text": "this hub"},
+        "page_version": 1, "picture_error": "test: no picture",
+    }  # fmt: skip
+    saved = httpx.post(
+        f"{hub.base_url}/api/sessions/{shared}/comments", json=comment, headers=owner
+    )
+    assert saved.status_code == 200, saved.text
+    window.socket.close()
+
+
 def test_mch_05_no_machines_leaves_this_hub_as_it_was(
     hub: HubHandle, tmp_path: Path
 ) -> None:

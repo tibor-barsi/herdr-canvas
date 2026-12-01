@@ -335,6 +335,18 @@ def test_hca_01_remote_session_file_is_read_once_per_pid(
     assert herdr.snapshot()["spaces"][2]["tabs"][0]["panes"][0]["session"] is None
 
 
+def test_hca_01_remote_session_file_written_late_still_pairs(
+    herdr: HerdrApp, tmp_path: Path
+) -> None:
+    """A session file missing at the first read is read again until it is there (#3)."""
+    bin_dir = _add_remote(herdr, tmp_path)
+    session_file = bin_dir / "remote_remote_home_.claude_sessions_77.json"
+    session_file.unlink()
+    assert herdr.snapshot()["spaces"][2]["tabs"][0]["panes"][0]["session"] is None
+    session_file.write_text(json.dumps({"sessionId": "sess-r"}))
+    assert herdr.snapshot()["spaces"][2]["tabs"][0]["panes"][0]["session"] == "sess-r"
+
+
 def test_hca_01_disconnected_machine_makes_no_remote_reads(
     herdr: HerdrApp, tmp_path: Path
 ) -> None:
