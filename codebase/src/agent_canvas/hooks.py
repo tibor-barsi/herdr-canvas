@@ -348,6 +348,8 @@ def _event_lines(number: int, event: dict[str, Any]) -> list[str]:
     lines = _event_text(number, event)
     if event.get("not_from_owner"):
         lines[0] = f"[{event['not_from_owner']}] {lines[0]}"
+    if event.get("hint"):
+        lines.append(f"   {event['hint']}")
     return lines
 
 

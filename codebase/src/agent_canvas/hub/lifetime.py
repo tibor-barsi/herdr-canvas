@@ -13,6 +13,14 @@ DAY_SECONDS = 24 * 3600
 ARCHIVE_DAYS = 30
 VERSION_DAYS = 30  # saved page versions older than this are deleted (HIST-86)
 REMIND_SECONDS = DAY_SECONDS
+CLOSE_HINT = (
+    "page {page} has no open questions left; if it was single-use, close it: "
+    "agent-canvas page close {page}"
+)  # LIFE-18
+OPEN_PAGES_HINT = (
+    "still open: {pages}; close each single-use page you are done with: "
+    "agent-canvas page close NAME"
+)  # LIFE-18
 LIFETIME_SECONDS = {
     "single-use": 3 * DAY_SECONDS,
     "transitional": 30 * DAY_SECONDS,

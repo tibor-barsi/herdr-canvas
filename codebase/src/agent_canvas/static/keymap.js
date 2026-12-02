@@ -30,6 +30,10 @@ const keyMap = (function () {
   add("page.next", "window", NAV, "next page tab of the card");
   add("page.prev", "window", NAV, "previous page tab of the card");
   add("page.pin", "window", NAV, "pin / unpin the page of the card (pinned pages come first in every card of the project)");
+  add("page.close", "window", NAV, "close the page of the card (files stay; a pinned page needs unpinning first)");
+  add("card.close", "window", NAV, "close the card: its pages but the pinned ones, and its session");
+  add("other.close", "window", NAV, "close every card under Not in Herdr of the shown machine");
+  add("closed.reopen", "window", NAV, "reopen the last page or card closed in this window");
   add("sidebar.toggle", "window", "Window", "sidebar: fold / open");
   add("help.open", "window", "Window", "this overview");
   add("send.now", "window", "Window", "send to the agent");

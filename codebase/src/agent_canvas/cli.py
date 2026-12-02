@@ -109,7 +109,8 @@ def build_parser() -> argparse.ArgumentParser:
     page_kind.set_defaults(handler=_cmd_page_kind)
     for action, text in (
         ("archive", "take a page off its tab (files stay)"),
-        ("restore", "bring an archived page back"),
+        ("close", "take a page off its tab for good (files stay, never deleted)"),
+        ("restore", "bring an archived or closed page back"),
         ("extend", "restart the lifetime of a page"),
         ("pin", "show a page in the card of every session of the project"),
         ("unpin", "take a page off the pinned pages"),
@@ -125,7 +126,7 @@ def build_parser() -> argparse.ArgumentParser:
         parents=[session_option],
     )
     page_list.add_argument(
-        "--archived", action="store_true", help="include archived pages"
+        "--archived", action="store_true", help="include archived and closed pages"
     )
     page_list.set_defaults(handler=_cmd_page_list)
     pages = commands.add_parser("pages", help="work on the pages of a project")
@@ -581,7 +582,7 @@ def _cmd_page_kind(arguments: argparse.Namespace) -> int:
 
 
 def _cmd_page_change(arguments: argparse.Namespace) -> int:
-    """Archive, restore or extend a page (LIFE-04, LIFE-05)."""
+    """Archive, close, restore, extend, pin or unpin a page (LIFE-04, 05, 15)."""
     body = {"action": arguments.page_action, "name": arguments.name}
     path = f"/api/sessions/{_session_id(arguments)}/pages"
     return emit_result(_client().request("POST", path, body))

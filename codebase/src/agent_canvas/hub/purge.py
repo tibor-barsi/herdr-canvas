@@ -152,8 +152,9 @@ def _changed_since_archived(history: PageHistory, folder: Path, name: str) -> bo
 
 def _is_due(meta: dict[str, Any], name: str, now: float) -> bool:
     """Tell whether the page was archived 30 days ago or more and is safe to name."""
-    archived = (meta.get("page_meta", {}).get(name) or {}).get("archived")
-    if not archived:
+    entry = meta.get("page_meta", {}).get(name) or {}
+    archived = entry.get("archived")
+    if not archived or entry.get("closed"):  # a closed page is never deleted (LIFE-15)
         return False
     try:
         validate_page_type(validate_page_name(name))

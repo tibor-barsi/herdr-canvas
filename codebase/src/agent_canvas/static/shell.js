@@ -240,8 +240,12 @@ const COPY_FAILED_MS = 6000;
 
 function showCopyFailed(reason) {
   postCopyResult(false);
+  noteBriefly(`Copy failed: ${reason}`);
+}
+
+function noteBriefly(text) {
   clearTimeout(copiedTimer);
-  copiedNote.replaceChildren(`Copy failed: ${reason}`);
+  copiedNote.replaceChildren(text);
   copiedNote.classList.add("visible");
   copiedTimer = setTimeout(() => copiedNote.classList.remove("visible"), COPY_FAILED_MS);
 }
@@ -361,6 +365,8 @@ function dropFrame(record) {
 function hideFrame(record) {
   record.element.removeAttribute("id");
   record.element.inert = true;
+  // Keys pressed in a hidden frame reach no one (LIFE-16: Ctrl+Shift+T after Ctrl+Shift+W).
+  if (document.activeElement === record.element) record.element.blur();
   if (record.old || !tabs.some((t) => t.id === record.session)) return dropFrame(record);
   if (record.element.contentWindow) {
     record.element.contentWindow.postMessage({type: "frame-hidden"}, "*");
@@ -757,6 +763,14 @@ const herdrRoot = document.getElementById("herdr");
 let herdr = null;           // the hub's last ``herdr`` message
 let shownSlot = null;
 const slotSize = new ResizeObserver(() => placeContent());
+
+// ---- closing pages and cards (LIFE-16) --------------------------------------------------
+//
+// What the owner closed in this window, newest last: one entry per close, a list of
+// {session, pages, card}. Ctrl+Shift+T reopens the newest entry. Nothing is deleted: the
+// hub only takes the pages off their cards and hides a closed card's session.
+const closedStack = [];
+
 const view = HerdrView.mount(herdrRoot, {
   onSpace: (space) => focusHerdr({space}),
   onTab: (tab) => focusHerdr({tab}),
@@ -765,7 +779,51 @@ const view = HerdrView.mount(herdrRoot, {
   onPage: openPageOf,
   onFrame: placeFrame,
   onMachineOnline: reloadMachine,
+  onClosePage: closePage,
+  onCloseCards: closeCards,
+  onReopen: reopenClosed,
+  canReopen: () => closedStack.length > 0,
 });
+
+async function closePage(session, page, pinned) {
+  if (pinned) {
+    noteBriefly(`${page} is pinned; unpin it first.`);
+    return;
+  }
+  const done = await api("POST", "/api/home/pages", {session, page, close: true});
+  if (done) closedStack.push([{session, pages: [page], card: false}]);
+  else noteBriefly(`${page} could not be closed.`);
+  drawView();
+}
+
+async function closeCards(ids) {
+  // On the stack at once: the hub's "tabs" message can redraw the window before the last answer.
+  const entry = [];
+  closedStack.push(entry);
+  for (const session of ids) {
+    const done = await api("POST", `/api/sessions/${encodeURIComponent(session)}/close`, {});
+    if (done) entry.push({session, pages: done.closed, card: true});
+  }
+  if (!entry.length) closedStack.splice(closedStack.indexOf(entry), 1);
+  drawView();
+}
+
+async function reopenClosed() {
+  const entry = closedStack.pop();
+  for (const {session, pages, card} of entry || []) {
+    if (card) await api("POST", `/api/sessions/${encodeURIComponent(session)}/unhide`, {});
+    for (const page of pages) await api("POST", "/api/home/pages", {session, page, restore: true});
+  }
+  drawView();
+}
+
+// Chromium closes the window on Ctrl+W (and reopens a browser tab on Ctrl+Shift+T) unless the
+// page cancels the key before the default runs; the key's own handler (draw.js) may never see
+// it, e.g. from a question card's field.
+const BROWSER_KEYS = ["page.close", "card.close", "closed.reopen"];
+window.addEventListener("keydown", (event) => {
+  if (BROWSER_KEYS.some((action) => keyMap.hit(action, event))) event.preventDefault();
+}, true);
 
 const herdrPanes = () => (herdr ? herdr.spaces.flatMap((s) => s.tabs.flatMap((t) => t.panes)) : []);
 const focusedSlot = () => herdrRoot.querySelector(".hv-card.focus .hv-frame");
@@ -942,6 +1000,25 @@ const WINDOW_ACTIONS = {
     const shown = view.shownPage();
     if (!shown) return false;
     api("POST", "/api/home/pages", {session: shown.session, page: shown.page, pin: !shown.pinned});
+  },
+  "page.close": () => {
+    const shown = view.shownPage();
+    if (!shown) return false;
+    closePage(shown.session, shown.page, shown.pinned);
+  },
+  "card.close": () => {
+    const id = view.shownSession();
+    if (!id) return false;
+    closeCards([id]);
+  },
+  "other.close": () => {
+    const ids = view.looseSessions();
+    if (!ids.length) return false;
+    closeCards(ids);
+  },
+  "closed.reopen": () => {
+    if (!closedStack.length) return false;
+    reopenClosed();
   },
   "file.open": () => window.fileUi.pick(),
   "notice.reload": () => pressVisible("notice", "notice-reload"),

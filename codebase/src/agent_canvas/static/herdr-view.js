@@ -10,6 +10,8 @@
 // sidebar groups spaces under machine headings, this computer first; a machine that is not
 // online shows its detail, and its cards a note instead of a frame.
 // callbacks.onMachineOnline(name, sessionIds) fires when a machine's state changes to online.
+// The close marks call callbacks.onClosePage(sessionId, page, pinned), onCloseCards(sessionIds)
+// and onReopen(); callbacks.canReopen() tells whether the sidebar shows the reopen mark.
 const HerdrView = (() => {
   const EMPTY = { available: false, focus: null, spaces: [], other: [] };
 
@@ -21,6 +23,14 @@ const HerdrView = (() => {
   }
 
   const icon = (cls) => h('span', 'hv-ic ' + cls);
+  // A close mark (drawn by CSS, so it is not part of the text); a click on it does not reach
+  // the row, tab or card under it.
+  function closer(title, act, cls = 'hv-x') {
+    const x = h('span', cls);
+    x.title = title;
+    x.onclick = (e) => { e.stopPropagation(); act(); };
+    return x;
+  }
 
   function statusMark(status) {
     if (status === 'working') return icon('hv-spin');
@@ -156,7 +166,11 @@ const HerdrView = (() => {
       const toggle = icon('hv-fold');
       toggle.title = 'Fold sidebar (Ctrl+Shift+B)';
       toggle.onclick = () => root.classList.toggle('folded');
-      head.append(h('span', 'hv-logo'), h('span', null, 'Canvas'), h('span', 'hv-grow'), toggle);
+      head.append(h('span', 'hv-logo'), h('span', null, 'Canvas'), h('span', 'hv-grow'));
+      if (cb.canReopen?.()) {
+        head.append(closer('Reopen the last closed page or card (Ctrl+Shift+T)', () => cb.onReopen?.(), 'hv-x hv-reopen'));
+      }
+      head.append(toggle);
       const rows = h('div', 'hv-rows');
       const spaceRow = (space) => {
         const panes = panesOf(space.tabs);
@@ -175,7 +189,8 @@ const HerdrView = (() => {
       const otherRow = (name) => {
         const row = h('div', 'hv-row' + (sel.other && sel.otherMachine === name ? ' on' : ''));
         row.title = 'Not in Herdr';
-        row.append(h('i', 'hv-tile other', '?'), h('span', 'hv-name hv-m', 'Not in Herdr'), h('span', 'hv-grow'), h('span', 'hv-cnt', pagesIn(othersOf(name))));
+        row.append(h('i', 'hv-tile other', '?'), h('span', 'hv-name hv-m', 'Not in Herdr'), h('span', 'hv-grow'), h('span', 'hv-cnt', pagesIn(othersOf(name))),
+          closer('Close all cards not in Herdr (Ctrl+Alt+W)', () => cb.onCloseCards?.(othersOf(name))));
         row.onclick = () => pick({ other: true, otherMachine: name }, () => cb.onOther?.(sel.otherSession));
         return row;
       };
@@ -244,6 +259,7 @@ const HerdrView = (() => {
       c.head.append(h('span', null, name), h('span', 'hv-grow'));
       const mark = statusMark(status);
       if (mark) c.head.append(mark);
+      if (session) c.head.append(closer('Close the card (Ctrl+Shift+W)', () => cb.onCloseCards?.([session.id])));
       c.select = onFocus;
       c.tabs.replaceChildren();
       const gone = away(machine);
@@ -260,7 +276,9 @@ const HerdrView = (() => {
       for (const page of session.pages) {
         const pt = h('span', 'hv-pt' + (page === shown ? ' on' : ''), pageName(page));
         pt.title = page;
-        if ((session.pinned || []).includes(page)) pt.prepend(icon('hv-pin')); // an older canvas sends no `pinned`
+        const pinned = (session.pinned || []).includes(page); // an older canvas sends no `pinned`
+        if (pinned) pt.prepend(icon('hv-pin'));
+        pt.append(closer('Close the page (Ctrl+W)', () => cb.onClosePage?.(session.id, page, pinned)));
         pt.onclick = () => {
           pages.set(session.id, { page, seen: session.active_page });
           render();
@@ -329,7 +347,8 @@ const HerdrView = (() => {
       lastStates = states;
       sessions = new Map(list.map((s) => [s.id, s]));
       for (const [id, p] of pages) {
-        if (sessions.get(id)?.active_page !== p.seen) pages.delete(id);
+        const s = sessions.get(id);
+        if (s?.active_page !== p.seen || !s.pages.includes(p.page)) pages.delete(id);
       }
       const focus = JSON.stringify(herdr.focus || null);
       if (focus !== lastFocus) {
@@ -436,13 +455,21 @@ const HerdrView = (() => {
       cb.onPage?.(session.id, page);
     }
 
+    // The focused card's session; null for a card without one.
+    function shownSession() {
+      const pane = shownCards().panes.find((p) => p.terminal === sel.pane);
+      return sessions.get(sel.other ? sel.otherSession : pane?.session) || null;
+    }
+
     // The focused card's session and shown page, and whether the page is pinned; null without a page.
     function shownPage() {
-      const pane = shownCards().panes.find((p) => p.terminal === sel.pane);
-      const session = sessions.get(sel.other ? sel.otherSession : pane?.session);
+      const session = shownSession();
       const page = session && (pages.get(session.id)?.page || session.active_page);
       return page ? { session: session.id, page, pinned: (session.pinned || []).includes(page) } : null;
     }
+
+    // The sessions under "Not in Herdr" of the shown space's machine.
+    const looseSessions = () => othersOf(sel.other ? sel.otherMachine : spaceOf(sel.space)?.machine ?? null);
 
     // A press inside a card's page frame never reaches this document; the window
     // loses focus to the frame instead.
@@ -464,6 +491,8 @@ const HerdrView = (() => {
       goPane,
       goPage,
       shownPage,
+      shownSession: () => shownSession()?.id || null,
+      looseSessions,
       destroy() {
         window.removeEventListener('blur', onBlur);
         root.replaceChildren();

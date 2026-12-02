@@ -123,7 +123,10 @@ def create_server() -> MCPServer:
 
     @server.tool()
     async def session_end(session: Session = None) -> CallToolResult:
-        """Mark the session ended (dismisses its open questions)."""
+        """Mark the session ended (dismisses its open questions).
+
+        The answer lists in `open_pages` the session's pages still open, if any.
+        """
 
         def work() -> dict[str, Any]:
             sid = _session(session)
@@ -171,20 +174,24 @@ def create_server() -> MCPServer:
 
     @server.tool()
     async def page(
-        action: Literal["kind", "archive", "restore", "extend", "pin", "unpin", "list"],
+        action: Literal[
+            "kind", "archive", "close", "restore", "extend", "pin", "unpin", "list"
+        ],
         name: str | None = None,
         kind: Literal["single-use", "transitional", "long-term"] | None = None,
         archived: bool = False,
         session: Session = None,
     ) -> CallToolResult:
-        """Set the kind of a page; archive, restore, extend, pin, unpin; list pages.
+        """Set the kind of a page; archive, close, restore, extend, pin, unpin; list.
 
         `kind` sets the kind of page `name` (the owner's choice wins);
-        `archive` takes it off its tab (files stay), `restore` it, `extend` its
-        lifetime, `pin` it so it shows in the card of every session of the
-        project (`unpin` undoes that), or `list` the project's pages with their
-        expiry and pins (`archived` adds the archived ones). `show` or a new
-        version also restores a page.
+        `archive` takes it off its tab (files stay), `close` takes it off for good
+        (files stay, never deleted; close a single-use page once it is answered
+        and acted on), `restore` brings it back, `extend` its lifetime, `pin` it
+        so it shows in the card of every session of the project (`unpin` undoes
+        that), or `list` the project's pages with their expiry and pins
+        (`archived` adds the archived and closed ones). `show` or a new version
+        also restores a page.
         """
 
         def work() -> dict[str, Any]:

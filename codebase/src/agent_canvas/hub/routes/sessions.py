@@ -17,7 +17,7 @@ from agent_canvas.drafts import session_tag
 from agent_canvas.hub import changes, comments
 from agent_canvas.hub.cleanup import CleanupError, CleanupRequest, run_cleanup
 from agent_canvas.hub.events import new_event_id
-from agent_canvas.hub.lifetime import KINDS
+from agent_canvas.hub.lifetime import KINDS, OPEN_PAGES_HINT
 from agent_canvas.hub.looks import LookError, LookRequest, LookService
 from agent_canvas.hub.registry import (
     RegistryError,
@@ -355,7 +355,7 @@ async def session_title(request: Request, svc: Services, publish: Publish) -> Re
 
 
 async def session_end(request: Request, svc: Services, publish: Publish) -> Response:
-    """End a session."""
+    """End a session; the answer names its card's pages still open (LIFE-18)."""
     try:
         meta = svc.registry.end(request.path_params["id"])
     except RegistryError as error:
@@ -363,7 +363,13 @@ async def session_end(request: Request, svc: Services, publish: Publish) -> Resp
     svc.asks.dismiss_all(meta["id"], "session-ended")
     svc.watcher.refresh()
     publish("tabs")
-    return JSONResponse({"session": meta["id"], "state": meta["state"]})
+    tab = svc.registry.tab_of(meta)
+    pages = [n for n in tab["pages"] if n not in tab["pinned"]]
+    answer = {"session": meta["id"], "state": meta["state"]}
+    if pages:
+        answer["open_pages"] = pages
+        answer["hint"] = OPEN_PAGES_HINT.format(pages=", ".join(pages))
+    return JSONResponse(answer)
 
 
 async def session_rename(request: Request, svc: Services, publish: Publish) -> Response:

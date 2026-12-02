@@ -42,7 +42,7 @@ from agent_canvas.hub.looks import LookService
 from agent_canvas.hub.machines import MachineRouter, Machines
 from agent_canvas.hub.migrate import migrate_at_start
 from agent_canvas.hub.purge import PURGE_INTERVAL_SECONDS, purge
-from agent_canvas.hub.registry import SessionRegistry
+from agent_canvas.hub.registry import SessionRegistry, is_project_id
 from agent_canvas.hub.results import ResultService
 from agent_canvas.hub.routes import all_routes
 from agent_canvas.hub.routes.answers import answers_message, build_answers_view
@@ -595,11 +595,16 @@ class _FreshStaticFiles(StaticFiles):
 
 
 def _is_watched(registry: SessionRegistry, session_id: str) -> bool:
-    """Watch a session unless it is ended, hidden or a pool's member (HUB-05)."""
+    """
+    Watch a session unless it is ended, hidden or a pool's member (HUB-05).
+
+    A hidden pool is still watched: its members' cards show its pages (LIFE-16).
+    """
     meta = registry.get(session_id)
     if meta is None:
         return True
-    active = meta.state == "active" and not meta.hidden
+    shown = not meta.hidden or is_project_id(session_id)
+    active = meta.state == "active" and shown
     return active and registry.pool_of(session_id) is None
 
 
