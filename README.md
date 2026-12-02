@@ -10,6 +10,11 @@ back to the agent: clicks, drawings, comments and question cards.
 - A project's pages are one set that all its sessions share (the pool, in the
   project's `.agent-canvas/` folder), so a new session finds the pages already
   there. Feedback about a page goes to the session that owns that card.
+- A project folder you sync between your machines carries each machine's pool
+  beside the others. A canvas takes in what the other pools hold: pages it
+  lacks, newer copies of pages it has (its own copy stays a saved version), and
+  comments and answers made elsewhere. So a session started on, or moved to,
+  another machine goes on with the same pages once the folder is synced.
 - The sidebar and the tabs mirror Herdr's spaces, tabs and split panes, so each
   agent's canvas page sits next to the pane it belongs to.
 - Everything can be done from the keyboard, including commenting on a page. The

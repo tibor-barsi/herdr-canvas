@@ -19,6 +19,7 @@ from agent_canvas.hub.routes.helper import (
     change_route,
     failure,
     read_route,
+    taken_in,
 )
 
 ACTIONS = ("kind", "archive", "restore", "extend", "pin", "unpin")
@@ -84,6 +85,7 @@ async def page_action(request: Request, svc: Services, publish: Publish) -> Resp
 
 async def page_list(request: Request, svc: Services) -> Response:
     """List the session's pages; ``?archived=1`` adds the archived ones (LIFE-05)."""
+    taken_in(svc, request.path_params["id"])
     try:
         pages = svc.registry.page_list(
             request.path_params["id"], request.query_params.get("archived") == "1"

@@ -50,6 +50,7 @@ from agent_canvas.hub.routes.comments import build_comments_view
 from agent_canvas.hub.routes.helper import Services
 from agent_canvas.hub.routes.sockets import event_from_shell  # noqa: F401
 from agent_canvas.hub.state import HubState
+from agent_canvas.hub.take_in import take_in_at_start
 from agent_canvas.hub.waiting import agent_pages
 from agent_canvas.hub.watcher import PageWatcher, is_page_name
 from agent_canvas.hub.window import WindowLauncher
@@ -486,6 +487,7 @@ def create_app(
     registry.load()
     if not config.follow_state:  # before any pool is served or watched (POOL-09)
         migrate_at_start(registry)
+        take_in_at_start(registry)  # what a folder sync brought meanwhile (POOL-12)
     for session in registry.list(True, None):
         registry.note_pages(session["id"])  # pages that exist now start their count
     launcher = WindowLauncher(config, state, clock)
