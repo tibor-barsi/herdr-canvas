@@ -405,7 +405,8 @@ class SessionRegistry:
         Turn a reserved id into a real session; None if it is not reserved.
 
         Used by commands that mean to use the canvas but carry no project
-        (``watch``, ``wait_for_feedback``).
+        (``watch``, ``wait_for_feedback``, page commands, answers, comments,
+        the title); ``pending`` and the end of a session do not use it.
         """
         if not self.is_reserved(session_id):
             return None
@@ -854,6 +855,7 @@ class SessionRegistry:
     def set_title(self, session_id: str, title: str) -> dict[str, Any]:
         """Set the agent title of a known session."""
         self._refuse_project_id(session_id)
+        self.promote(session_id)  # a first use (SES-10)
         return self._update(session_id, title=title)
 
     def end(self, session_id: str) -> dict[str, Any]:
@@ -1569,6 +1571,7 @@ class SessionRegistry:
 
     def _holder(self, session_id: str) -> dict[str, Any]:
         """Return the session that holds a session's pages: its pool, or itself."""
+        self.promote(session_id)  # a page command is a first use (SES-10)
         self._require(session_id)
         return self._require(self.pool_of(session_id) or session_id)
 

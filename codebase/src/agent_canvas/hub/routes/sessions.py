@@ -151,6 +151,7 @@ def folder_result(
 
 def known_session(svc: Services, request: Request) -> Any:
     """Return the registered session of the request, or None."""
+    svc.registry.promote(request.path_params["id"])  # a first use (SES-10)
     try:
         return svc.state.session_of(request.path_params["id"])
     except KeyError:
@@ -164,6 +165,7 @@ def page_session(svc: Services, session_id: str) -> Any:
     A session of a project with a pool resolves to the pool; any other one
     (and a pool itself) to itself (POOL-01).
     """
+    svc.registry.promote(session_id)  # a first use (SES-10)
     try:
         return svc.state.session_of(svc.registry.pool_of(session_id) or session_id)
     except KeyError:
