@@ -62,9 +62,9 @@ LIFE_13 = [
     "Page kinds", "`single-use`", "`transitional`", "`long-term`", "questions",
     "options", "interviews", "plans", "work in progress", "dashboards",
     "agent-canvas show NAME --kind KIND", "page kind",
-    "agent-canvas page list", "agent-canvas page archive NAME",
+    "agent-canvas page list", "agent-canvas page close NAME",
     "`page restore NAME`", "agent-canvas page extend NAME",
-    "past their lifetime", "archive", "extend", "`pending`",
+    "past their lifetime", "close", "extend", "`pending`",
 ]  # fmt: skip
 
 
