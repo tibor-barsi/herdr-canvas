@@ -48,6 +48,26 @@ that it holds the access key"), also for `stop`. Find the old hub with
 `pgrep -af 'agent_canvas.cli hub'` and end that process by id (or
 `systemctl --user stop agent-canvas`), then start the new one.
 
+## Pages on several machines
+
+Every machine's canvas keeps its pages in a pool of its own,
+`<project>/.agent-canvas/pool-TAG/`, and never writes another machine's pool. When
+a folder sync (Unison, Syncthing, rsync) copies a project's `.agent-canvas/`
+between your machines, a canvas takes in what the other pools hold: when it
+starts, and whenever an agent asks for its page folder, lists the pages or shows
+one.
+
+- A page this canvas lacks comes with its saved versions, comments and answers.
+- Of a page both hold, the copy changed last is shown; the other one is kept as
+  a saved version, so nothing is lost when both machines changed it between two
+  syncs. An agent that publishes over a copy that came in meanwhile is told so
+  and merges first, as with a change by another session.
+- Comments and answers made on the other machine are added to the page here.
+
+The pages are as current as the last sync: sync before you go on working on
+another machine. What a canvas dealt with is noted in `.taken-in.json` in its
+pool. A canvas started with `scripts/run-beside.sh` takes nothing in.
+
 ## 2. Install the Claude Code plugin
 
 The plugin directory is its own local marketplace (`agent-canvas-local`).

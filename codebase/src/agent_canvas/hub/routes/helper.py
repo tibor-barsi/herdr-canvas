@@ -23,6 +23,7 @@ from agent_canvas.hub.machines import Machines
 from agent_canvas.hub.registry import RegistryError, SessionRegistry
 from agent_canvas.hub.results import ResultService
 from agent_canvas.hub.state import HubState
+from agent_canvas.hub.take_in import take_in_session
 from agent_canvas.hub.watcher import PageWatcher
 from agent_canvas.hub.window import WindowLauncher
 
@@ -99,6 +100,15 @@ def changed(svc: Services, publish: Publish, session_id: str, page: str) -> None
     """Queue the page's comments for every window and publish the view."""
     svc.changed_pages.append((session_id, page))
     publish("comments")
+
+
+def taken_in(svc: Services, session_id: str) -> None:
+    """Take in what other machines' pools of the session's project hold (POOL-12)."""
+    done = take_in_session(svc.registry, session_id)
+    if done["pages"] or done["feedback"]:
+        svc.watcher.refresh()
+        for view in ("tabs", "comments", "answers"):
+            svc.channel.publish(view)
 
 
 def resumed(svc: Services, publish: Publish, session_id: str) -> None:

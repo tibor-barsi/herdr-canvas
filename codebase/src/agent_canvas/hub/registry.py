@@ -723,6 +723,48 @@ class SessionRegistry:
         )
         return True
 
+    def record_taken_in(self, pool: str, name: str, record: dict[str, Any]) -> None:
+        """
+        Record a page taken in from another machine's pool (POOL-12).
+
+        A page new to the pool gets the whole record and joins the page list. A
+        page the pool holds keeps its own settings and gets the record's
+        ``updated_by`` and ``digest``; of each session's last touch the later
+        one is kept.
+
+        Parameters
+        ----------
+        pool : str
+            The pool's id.
+        name : str
+            The page's name in the pool.
+        record : dict[str, Any]
+            The page's entry in the other pool, with the ``digest`` of the
+            content now in this pool.
+        """
+        meta = self._require(pool)
+        entries = meta.get("page_meta", {})
+        old = entries.get(name)
+        if old is None:
+            entry = {**_new_entry(DEFAULT_KIND, "default"), **record}
+        else:
+            touches = dict(record.get("sessions", {}))
+            for sid, touch in old.get("sessions", {}).items():
+                theirs = touches.get(sid)
+                if theirs is None or (touch["time"] or "") >= (theirs["time"] or ""):
+                    touches[sid] = touch
+            who = record.get("updated_by") or record.get("created_by")
+            entry = {
+                **old,
+                "updated_by": who,
+                "digest": record["digest"],
+                "sessions": touches,
+            }
+        pages = meta["pages"] if name in meta["pages"] else [*meta["pages"], name]
+        self._write_meta(
+            {**meta, "pages": pages, "page_meta": {**entries, name: entry}}
+        )
+
     def pool_of(self, session_id: str) -> str | None:
         """Return the id of the registered pool of a session's project, else None."""
         project = self.project_of(session_id)
@@ -1638,7 +1680,8 @@ def _writer(who: Mapping[str, Any] | None) -> str:
     """Name a page's writer as ``"title" (agent)``, or the agent alone."""
     if not who:
         return "another session"
-    return f'"{who["title"]}" ({who["agent"]})' if who.get("title") else who["agent"]
+    name = f'"{who["title"]}" ({who["agent"]})' if who.get("title") else who["agent"]
+    return f"{name} on another machine" if who.get("from") else name
 
 
 def _local(stamp: str) -> datetime:

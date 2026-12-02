@@ -511,7 +511,9 @@ def _move(
     }
 
 
-def _items(folder: Path, page: str, sid: str, data: bytes) -> list[dict[str, Any]]:
+def _items(
+    folder: Path, page: str, sid: str | None, data: bytes
+) -> list[dict[str, Any]]:
     """List what belongs to a page, the page itself last, each with its digest."""
     history = PageHistory(folder)
     paths = [history.path(page, number) for number, _ in history.versions(page)]

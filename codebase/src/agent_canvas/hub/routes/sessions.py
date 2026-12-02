@@ -37,6 +37,7 @@ from agent_canvas.hub.routes.helper import (
     failure,
     read_route,
     resumed,
+    taken_in,
 )
 from agent_canvas.hub.sends import (
     NOT_SHOWN,
@@ -224,6 +225,7 @@ async def session_path(request: Request, svc: Services, publish: Publish) -> Res
     if created:
         publish("tabs")
     resumed(svc, publish, request.path_params["id"])
+    taken_in(svc, request.path_params["id"])
     return folder_result(svc, publish, meta, published=created)
 
 
@@ -260,6 +262,7 @@ async def session_show(request: Request, svc: Services, publish: Publish) -> Res
         if created:
             publish("tabs")
         resumed(svc, publish, session_id)
+        taken_in(svc, session_id)  # a newer copy from elsewhere counts as a change
         pool_meta, page, path = registry.show(
             session_id,
             body.get("name"),
