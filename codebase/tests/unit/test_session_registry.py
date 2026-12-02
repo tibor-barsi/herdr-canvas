@@ -243,6 +243,25 @@ def test_ses_10_first_use_makes_it_a_real_session(env) -> None:
     assert "reserved" not in json.loads((state_dir / "sessions.json").read_text())["r2"]
 
 
+def test_ses_10_page_commands_on_a_reserved_id_make_it_real(env) -> None:
+    # `page list` is the guide's first step; a fresh hook id must not answer
+    # "Unknown session", or the agent starts a second session Herdr never pairs.
+    registry, state, project, state_dir, _ = env
+    registry.reserve("r3", str(project), "claude-code")
+    assert registry.page_list("r3") == []
+    assert not registry.is_reserved("r3")
+    assert [s.session_id for s in state.sessions()] == ["r3"]
+    pool = registry.pool_session(str(project))
+    (registry.folder_of(pool) / "a.html").write_text("<p>x</p>")
+    registry.show("r3", "a.html", "T", None)
+    registry.reserve("r4", str(project), "claude-code")
+    assert [r["name"] for r in registry.page_list("r4")] == ["a.html"]
+    assert not registry.is_reserved("r4")
+    registry.reserve("r5", str(project), "claude-code")
+    assert registry.set_pin("r5", "a.html", True)["pinned"] is True
+    assert not registry.is_reserved("r5")
+
+
 def test_ses_10_unused_reservations_are_pruned_after_the_age_limit(env) -> None:
     registry, _, project, state_dir, make = env
     registry.reserve("old", str(project), "claude-code")
@@ -320,7 +339,11 @@ def test_ses_18_load_keeps_every_entry_on_disk(env) -> None:
     index = json.loads((state_dir / "sessions.json").read_text())
     index = {
         "first": index["first"],
-        sid: {"project": str(project), "agent": "claude-code", "reserved": "2026-11-16T13:42:00.000Z"},
+        sid: {
+            "project": str(project),
+            "agent": "claude-code",
+            "reserved": "2026-11-16T13:42:00.000Z",
+        },
         "last": index["last"],
     }
     (state_dir / "sessions.json").write_text(json.dumps(index))

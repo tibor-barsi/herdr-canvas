@@ -135,6 +135,25 @@ def test_ses_10_pending_and_end_of_a_reserved_session_create_nothing(
     assert not (cli.cwd / ".agent-canvas").exists()
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        ("page", "list"),
+        ("answers",),
+        ("comment", "list"),
+        ("session", "set", "--title", "T"),
+    ],
+)
+def test_ses_10_a_first_command_on_a_reserved_id_knows_the_session(
+    cli, hub, tmp_path, command
+) -> None:  # noqa: ANN001
+    # The guide's first step is `page list`; "Unknown session" there made agents
+    # start a second session that Herdr never pairs with their pane.
+    start_hook(cli, tmp_path)
+    result = cli(*command, extra_env={"AGENT_CANVAS_SESSION": SESSION})
+    assert result.code == 0, result.out + result.err
+
+
 def test_ses_10_a_watch_is_a_use_and_creates_the_session(cli, hub, tmp_path) -> None:  # noqa: ANN001
     start_hook(cli, tmp_path)
     cli("watch", "--timeout", "0.5", extra_env={"AGENT_CANVAS_SESSION": SESSION})
