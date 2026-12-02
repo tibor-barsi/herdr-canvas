@@ -169,6 +169,6 @@ An event has `kind` (`send`, `button`, `choice`, `text`, `answer`, `custom`),
    options, interviews, plans; `transitional` (30 days unchanged, default): work
    in progress; `long-term`: dashboards. A line "N pages past their lifetime"
    (opencode: in `pending`, called at the start of a task) archives nothing:
-   `agent-canvas page archive NAME` what is finished, `agent-canvas page extend
+   `agent-canvas page close NAME` what is finished, `agent-canvas page extend
    NAME` or `page kind` long-term what is needed. `agent-canvas page list` shows
-   expiry and `starred` (a starred page never expires and you cannot archive it); `page restore NAME` undoes an archive.
+   expiry and `starred` (a starred page never expires and you cannot close it); `page restore NAME` undoes a close.

@@ -1155,18 +1155,21 @@ class SessionRegistry:
         return {"page": name, "kind": entry["kind"], "set_by": entry["set_by"]}
 
     def archive(
-        self, session_id: str, name: str, by: str = "agent"
-    ) -> dict[str, str | None]:
+        self, session_id: str, name: str, by: str = "agent", close: bool = False
+    ) -> dict[str, Any]:
         """
         Take a page off its tab and the home page; its files stay (LIFE-04).
 
         An archived page that was active gives way to the newest other page of
-        the session, or to none. Archiving twice keeps the first time.
+        the session, or to none. Archiving twice keeps the first time. With
+        ``close`` the page is closed: archived and marked ``closed``, which the
+        purge never deletes (LIFE-15).
 
         Returns
         -------
-        dict[str, str | None]
-            ``page``, ``archived`` and ``deleted_after`` (30 days later, LIFE-08).
+        dict[str, Any]
+            ``page``, ``archived`` and ``deleted_after`` (30 days later, LIFE-08;
+            null for a closed page), or ``page`` and ``closed`` with ``close``.
 
         Raises
         ------
@@ -1198,22 +1201,50 @@ class SessionRegistry:
             )
         if entry["archived"] is None:
             entry = {**entry, "archived": clock.iso(clock.now())}
+        if close:
+            entry = {**entry, "closed": True}
         entries = {**meta.get("page_meta", {}), name: entry}
         pages = live_pages({**meta, "page_meta": entries})
         active = meta["active_page"]
         if active not in pages:
             active = pages[-1] if pages else None
         self._write_meta({**meta, "page_meta": entries, "active_page": active})
+        if close:
+            return {"page": name, "closed": True}
         deadline = clock.seconds_of(entry["archived"]) + ARCHIVE_DAYS * DAY_SECONDS
         return {
             "page": name,
             "archived": entry["archived"],
-            "deleted_after": clock.iso(deadline),
+            "deleted_after": None if entry.get("closed") else clock.iso(deadline),
         }
+
+    def close_card(self, session_id: str) -> list[str]:
+        """
+        Close the pages of a session's card and hide the session (LIFE-16).
+
+        Pinned pages stay. A pool's own card keeps the pages that an active,
+        visible member's card lists.
+
+        Returns
+        -------
+        list[str]
+            The pages closed.
+        """
+        tab = self.tab_of(self._require(session_id))
+        kept = set(tab["pinned"])
+        if is_project_id(session_id):
+            for member in self.list(False, None):
+                if self.pool_of(member["id"]) == session_id:
+                    kept.update(self.tab_of(member)["pages"])
+        closed = [n for n in tab["pages"] if n not in kept]
+        for name in closed:
+            self.archive(session_id, name, by="owner", close=True)
+        self.set_hidden(session_id, True)
+        return closed
 
     def restore(self, session_id: str, name: str) -> bool:
         """
-        Bring an archived page back to its tab; True when it was archived (LIFE-04).
+        Bring an archived or closed page back to its tab; True when it was (LIFE-04).
 
         A session with no active page takes the restored page as its active one;
         a session the registry does not know has nothing to restore.
@@ -1222,6 +1253,7 @@ class SessionRegistry:
         entry = (meta or {}).get("page_meta", {}).get(name)
         if entry is None or entry["archived"] is None:
             return False
+        entry = {k: v for k, v in entry.items() if k != "closed"}
         entries = {**meta["page_meta"], name: {**entry, "archived": None}}
         active = meta["active_page"] or name
         self._write_meta({**meta, "page_meta": entries, "active_page": active})
@@ -1389,6 +1421,7 @@ class SessionRegistry:
             "expires": None if when is None else clock.iso(when),
             "expired": is_expired(entry, changed, clock.now()),
             "archived": entry["archived"],
+            **({"closed": True} if entry.get("closed") else {}),
             "starred": bool(entry.get("starred")),
             **({"updated_by": entry["updated_by"]} if "updated_by" in entry else {}),
             **({"pinned": bool(entry.get("pinned"))} if pooled else {}),

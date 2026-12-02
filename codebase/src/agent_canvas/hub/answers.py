@@ -467,6 +467,14 @@ class AnswerStore:
             if r["state"] == OPEN and r["kind"] in NEED_KINDS
         ]
 
+    def open_items(self, session_id: str, page: str) -> list[str]:
+        """Return the ids of the open Ask and Do items of a page (LIFE-18)."""
+        return [
+            r["id"]
+            for r in self._rows(session_id, page)
+            if r["state"] == OPEN and r["kind"] in NEED_KINDS
+        ]
+
     def rows_of(
         self, session_id: str, targets: list[tuple[str, str]]
     ) -> list[dict[str, Any]]:

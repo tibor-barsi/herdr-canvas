@@ -245,8 +245,22 @@ def test_mcp_02_tools_return_what_the_cli_prints(cli, hub, session) -> None:  # 
 
 def test_mcp_02_session_end_matches_the_cli(cli, hub, session) -> None:  # noqa: ANN001
     result = call("session_end", session=session)
-    assert payload(result) == {"session": session, "state": "ended"}
+    assert payload(result) == {
+        "session": session, "state": "ended", "open_pages": ["page.html"],
+        "hint": "still open: page.html; close each single-use page you are done "
+        "with: agent-canvas page close NAME",
+    }  # fmt: skip
     assert cli("session", "end", "--session", session).json == payload(result)
+
+
+def test_life_15_the_page_tool_closes_and_restores_a_page(cli, hub, session) -> None:  # noqa: ANN001
+    closed = payload(call("page", action="close", name="page.html", session=session))
+    assert closed == {"session": session, "page": "page.html", "closed": True}
+    listed = payload(call("page", action="list", archived=True, session=session))
+    assert [p.get("closed") for p in listed["pages"]] == [True]
+    assert payload(call("page", action="list", session=session))["pages"] == []
+    call("page", action="restore", name="page.html", session=session)
+    assert len(payload(call("page", action="list", session=session))["pages"]) == 1
 
 
 def test_mcp_02_errors_are_is_error_with_the_error_object(hub, session) -> None:  # noqa: ANN001

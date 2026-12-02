@@ -121,6 +121,7 @@ class EventLog:
         fields: dict[str, Any] | None = None,
         not_from_owner: bool = False,
         card: str | None = None,
+        hint: str | None = None,
     ) -> dict[str, Any]:
         """
         Create an event, append it to the log and return it (FB-01).
@@ -145,6 +146,8 @@ class EventLog:
             event gets ``not_from_owner``, the text that says so.
         card : str | None, optional
             The card a pool event came from: the event gets ``for`` (POOL-05).
+        hint : str | None, optional
+            A line for the agent, kept as the event's ``hint`` (LIFE-18).
 
         Returns
         -------
@@ -183,6 +186,8 @@ class EventLog:
             event["not_from_owner"] = NOT_FROM_OWNER
         if card:
             event["for"] = card
+        if hint:
+            event["hint"] = hint
         self._append({"record": "event", **event})
         self._next_seq += 1
         self._events[event["id"]] = event

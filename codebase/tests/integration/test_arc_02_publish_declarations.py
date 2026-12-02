@@ -207,6 +207,7 @@ def step_plan(app, tmp_path: Path, client: TestClient, calls: list[str]):  # noq
     yield "answer_result", answer_result
     page_body = {"session": "b", "page": "page.html", "kind": "long-term"}
     yield "set_page", as_owner("/api/home/pages", page_body)
+    yield "close_card", as_owner("/api/sessions/b/close", {})  # LIFE-16
     yield "session_pending", post("/api/sessions/a/pending", {"peek": True})
     migrate = {"project": str(project), "yes": True}  # POOL-09, A-1123
     yield "migrate_pages", post("/api/pages/migrate", migrate)

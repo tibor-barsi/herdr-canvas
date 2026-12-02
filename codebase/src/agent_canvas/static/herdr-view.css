@@ -51,6 +51,11 @@
 .hv-pt{padding:3px 8px;border-radius:6px;color:#9a9b9e;font-size:12px;cursor:pointer;overflow:hidden;text-overflow:ellipsis}
 .hv-pin{--m:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTkgMmg2djJsLTEgMXY1bDMgNHYyaC00LjV2NmgtMXYtNkg3di0ybDMtNFY1TDkgNHoiLz48L3N2Zz4=);width:10px;height:10px;margin-right:4px;vertical-align:-1px;color:#d9a441}
 .hv-pt.on{background:#2c2e31;color:#e4e4e6}
+.hv-x{flex:none;color:#9a9b9e;cursor:pointer;font-size:13px;line-height:1}
+.hv-x::after{content:"\00d7"}
+.hv-reopen::after{content:"\21b6"}
+.hv-x:hover{color:#e4e4e6}
+.hv-pt .hv-x{margin-left:5px}
 .hv-frame{flex:1;min-height:0;position:relative}
 .hv-empty{position:absolute;inset:0}
 .hv-none{flex:1;display:flex;align-items:center;justify-content:center;color:#9a9b9e;font-size:12px}

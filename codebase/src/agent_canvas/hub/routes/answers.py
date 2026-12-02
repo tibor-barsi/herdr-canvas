@@ -15,8 +15,9 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import BaseRoute
 
-from agent_canvas.hub.answers import AnswerError, Item
+from agent_canvas.hub.answers import OPEN, AnswerError, Item
 from agent_canvas.hub.events import ticks_not_from_owner
+from agent_canvas.hub.lifetime import CLOSE_HINT
 from agent_canvas.hub.registry import RegistryError
 from agent_canvas.hub.routes.comments import (
     _is_agent,
@@ -216,10 +217,12 @@ async def post_answer(request: Request, svc: Services, publish: Publish) -> Resp
     }
     awaited = svc.asks.intercept(sid, event_kind, item_id)
     latest = PageHistory(page_session(svc, sid).folder).latest(page)
+    last = state != OPEN and store.open_items(sid, page) == [item_id]
     event = svc.events.create_for(
         sid, event_kind, delivery="ask" if awaited else "now", page=page,
         page_version=latest[0] if latest else None, target=target, value=value,
         not_from_owner=body.get("no_gesture") is True,
+        hint=CLOSE_HINT.format(page=page) if last else None,
     )  # fmt: skip
     store.record(
         sid, page, item, state=state, value=value, event=event["id"],

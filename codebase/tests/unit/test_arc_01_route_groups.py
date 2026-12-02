@@ -72,6 +72,8 @@ HERDR_ROUTES = {
 
 POOL_ROUTES = {("/api/pages/migrate", "POST")}  # POOL-09, A-1123
 
+CLOSE_ROUTES = {("/api/sessions/{id}/close", "POST")}  # LIFE-16 (#12)
+
 REVISION_12_ROUTES = {  # P21.2: the comments route group
     ("/api/sessions/{id}/comments", "GET"),
     ("/api/sessions/{id}/comments", "HEAD"),
@@ -172,5 +174,5 @@ def test_arc_01_the_urls_and_methods_of_revision_10_are_kept(
     """No (path, method) pair is lost; later revisions add only their own."""
     app = make_app(tmp_path, monkeypatch)
     expected = REVISION_10_ROUTES | REVISION_11_ROUTES | REVISION_12_ROUTES
-    expected |= KEYS_ROUTES | HERDR_ROUTES | POOL_ROUTES
+    expected |= KEYS_ROUTES | HERDR_ROUTES | POOL_ROUTES | CLOSE_ROUTES
     assert route_pairs(app) == expected
