@@ -19,9 +19,11 @@ scope() {
 # With a -m of its own, one run as asked (a bare -q once ran the e2e tests, 2026-11-11).
 case " $* " in *" -m "*) scope uv run pytest "$@" ;; esac
 # Exit 5 is "no tests selected": a lane the selection leaves empty is no failure.
+# Each lane's results, failure text included, stay in test-results/gate-*.xml.
 scope bash -c '
-    uv run pytest -m "not e2e and not timing" "$@"; parallel=$?
-    uv run pytest -m timing "$@" -n 0; serial=$?
+    uv run pytest -m "not e2e and not timing" --junitxml=test-results/gate-parallel.xml "$@"
+    parallel=$?
+    uv run pytest -m timing --junitxml=test-results/gate-timing.xml "$@" -n 0; serial=$?
     [ $parallel -eq 5 ] && [ $serial -eq 5 ] && exit 5
     for code in $parallel $serial; do [ $code -ne 0 ] && [ $code -ne 5 ] && exit $code; done
     exit 0
