@@ -279,11 +279,11 @@ async def session_show(request: Request, svc: Services, publish: Publish) -> Res
     # reported yet: stale reports are dropped before it does.
     state.reset_page_status(pool, page)
     session = state.session_of(pool)
-    # A published draft replaces a page that may be on screen: push it, so the
-    # open frame is morphed in place (blocks keep their state) and not left stale.
-    version = await watcher.ingest(
-        session, page, push=body.get("publish") is True, notify=False
-    )
+    # A new version saved here (a rewrite shown at once, a copy, a published draft)
+    # may replace a page on screen: push it, so the open frame is morphed in place
+    # (blocks keep their state) and not left stale. The watcher finds it saved and
+    # pushes nothing; a frame that has just loaded this content ignores the push.
+    version = await watcher.ingest(session, page, notify=False)
     svc.answers.page_changed(pool, page)  # a new version may reopen an item
     window = await svc.launcher.ensure()
     if window == "launched":
