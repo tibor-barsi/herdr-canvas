@@ -16,7 +16,7 @@ import pytest
 
 from helpers import decode_png
 
-from .support import SCROLL_PAGE
+from .support import SCROLL_PAGE, settle
 from .test_ask_cards import Asking, card_of, make  # noqa: F401
 from .test_shell_update import (
     BANNER,
@@ -157,6 +157,7 @@ def test_plan_02_a_sent_back_line_carries_the_reason_as_text(owner, make) -> Non
     card = card_of(owner)
     card.get_by_role("button", name="Send back…", exact=True).click()
     card.get_by_label("Reason for sending it back").fill("use <b>C</b> instead")
+    settle(owner.page)  # the card grew: click on the new layout
     card.get_by_role("button", name="Send back", exact=True).click()
     ask.finish()
     text = line_of(owner)

@@ -53,6 +53,23 @@ def until(page, check, timeout: float = 15.0):  # noqa: ANN001, ANN201
         page.wait_for_timeout(50)
 
 
+def settle(page) -> None:  # noqa: ANN001
+    """Wait two animation frames, so a click lands on the layout now on screen.
+
+    With the page frame in its own process, Chromium routes a click by the last
+    painted layout: a button that moved within one frame can send the click to
+    the page below it (test_plan_02 lost about one run in four that way).
+
+    Parameters
+    ----------
+    page : playwright.sync_api.Page
+        The window about to be clicked.
+    """
+    page.evaluate(
+        "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
+    )
+
+
 def call(owner, method: str, path: str, **kwargs) -> dict:  # noqa: ANN001
     """Call the hub API while keeping Playwright's event loop running."""
     hub = owner.hub
