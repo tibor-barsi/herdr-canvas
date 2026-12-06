@@ -80,11 +80,13 @@ def folder(hub) -> Path:  # noqa: ANN001
         headers=hub.key_headers,
     )
     place = Path(answer.json()["folder"])
-    put(place / "one.html", PAGE)
-    show(hub, "one.html")
+    # The versions first: a hub save of one.html (show, the watcher's late event) then
+    # finds it newest and skips, instead of racing the hand-written files.
     put(place / "history/pages/one.0001.html", "<p>one</p>")
     put(place / "history/pages/one.0002.html", "<p>two</p>")
     put(place / "history/pages/one.0003.html", PAGE)
+    put(place / "one.html", PAGE)
+    show(hub, "one.html")
     return place
 
 
