@@ -436,7 +436,8 @@ class SessionRegistry:
             ``session.json`` contents.
         """
         wanted = str(Path(project).resolve()) if project else None
-        metas = [m for sid in self._index if (m := self._meta(sid)) is not None]
+        # A copy of the ids: the Herdr poll reads them in a worker thread.
+        metas = [m for sid in list(self._index) if (m := self._meta(sid)) is not None]
         metas = [m for m in metas if wanted is None or m["project"] == wanted]
         if not include_all:
             metas = [
