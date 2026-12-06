@@ -19,11 +19,21 @@ scope() {
 # With a -m of its own, one run as asked (a bare -q once ran the e2e tests, 2026-11-11).
 case " $* " in *" -m "*) scope uv run pytest "$@" ;; esac
 # Exit 5 is "no tests selected": a lane the selection leaves empty is no failure.
-# Each lane's results, failure text included, stay in test-results/gate-*.xml.
+# Each lane's results, failure text included, stay in test-results/gate-*.xml; a lane
+# that failed also leaves a stamped copy in test-results/failed/ (the last 10 kept).
 scope bash -c '
+    keep() {  # lane, exit code
+        [ "$2" -eq 0 ] || [ "$2" -eq 5 ] && return
+        failed="$PWD/test-results/failed"
+        mkdir -p "$failed"
+        [ -f "test-results/gate-$1.xml" ] && cp "test-results/gate-$1.xml" "$failed/gate-$1-$(date +%Y%m%d-%H%M%S).xml"
+        ls -1t "$failed"/gate-*.xml | tail -n +11 | xargs -r -d "\n" rm -f --
+    }
     uv run pytest -m "not e2e and not timing" --junitxml=test-results/gate-parallel.xml "$@"
     parallel=$?
+    keep parallel $parallel
     uv run pytest -m timing --junitxml=test-results/gate-timing.xml "$@" -n 0; serial=$?
+    keep timing $serial
     [ $parallel -eq 5 ] && [ $serial -eq 5 ] && exit 5
     for code in $parallel $serial; do [ $code -ne 0 ] && [ $code -ne 5 ] && exit $code; done
     exit 0
