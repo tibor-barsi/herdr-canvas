@@ -13,7 +13,7 @@ import math
 
 import pytest
 
-from .support import SCROLL_PAGE, block, until
+from .support import SCROLL_PAGE, block, settle, until
 from .test_comment_layer import (
     box_count,
     comment_file,
@@ -416,20 +416,23 @@ def test_com_13_a_lasso_and_a_text_selection_follow_their_page_after_a_resize(
     studio.page.set_viewport_size({"width": 600, "height": 700})
     studio.frame.wait_for_function(f"window.innerWidth < {bar['x'] + bar['w']}")
     until(studio.page, lambda: doc_box(studio, "#bar")["w"] < bar["w"] - 50)
-    narrow = doc_box(studio, "#bar")
-    until(
-        studio.page,
-        lambda: (
-            host_polygon(studio)[0][0]
-            == pytest.approx(
-                narrow["x"] + (first[0][0] - bar["x"]) / bar["w"] * narrow["w"], abs=2
-            )
-        ),
-    )
-    after = host_polygon(studio)
-    assert after[0][0] == pytest.approx(
-        narrow["x"] + (first[0][0] - bar["x"]) / bar["w"] * narrow["w"], abs=2
-    )
+
+    def steady_bar() -> dict:  # the resize can take more than one layout
+        for _ in range(50):
+            before = doc_box(studio, "#bar")
+            settle(studio.frame)
+            if doc_box(studio, "#bar") == before:
+                return before
+        raise AssertionError(f"the bar never settled: {before}")
+
+    def lasso_follows() -> bool:
+        narrow = steady_bar()
+        want = narrow["x"] + (first[0][0] - bar["x"]) / bar["w"] * narrow["w"]
+        return host_polygon(studio)[0][0] == pytest.approx(want, abs=2)
+
+    until(studio.page, lasso_follows)
+    settle(studio.frame)
+    assert lasso_follows(), (steady_bar(), host_polygon(studio))
     studio.page.keyboard.press("Escape")
     studio.page.wait_for_selector(".cbox", state="detached")
     pick(studio, "text")
@@ -444,10 +447,12 @@ def test_com_13_a_lasso_and_a_text_selection_follow_their_page_after_a_resize(
             " return [r.x, r.y]; })()"
         )
 
-    until(
-        studio.page,
-        lambda: temp_box()[0] == pytest.approx(words(studio, "five")["x"], abs=2),
-    )
+    def on_word() -> bool:  # both coordinates: y may settle a frame after x
+        word = words(studio, "five")
+        return temp_box() == pytest.approx([word["x"], word["y"]], abs=2)
+
+    until(studio.page, on_word)
+    settle(studio.frame)
     word = words(studio, "five")
     temp = temp_box()
     assert temp[0] == pytest.approx(word["x"], abs=2)

@@ -39,8 +39,8 @@ file names are still `agent_canvas` / `agent-canvas`.
   and allows one run at a time (a second plain call fails with "unit already exists";
   queue runs with `flock /tmp/ac-gate.lock scripts/gate.sh ...`). It runs on up to 20
   pytest-xdist workers (about 2 min); `-n 0` runs serially.
-- Timing tests (marker `timing`, wall-clock budgets) run serially:
-  `scripts/gate.sh -m timing -n 0 -q`
+- Timing tests (marker `timing`, wall-clock budgets) run serially: the gate runs them
+  in a serial lane after the parallel run; alone: `scripts/gate.sh -m timing -n 0 -q`
 - `uv run pytest -m e2e -k <name>` end-to-end (needs claude or opencode), never in the gate
 - `uv run ruff check .` / `uv run ruff format .`
 - If headless Chromium fails on missing `.so` files, see `tests/browser/conftest.py`;

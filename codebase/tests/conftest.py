@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import concurrent.futures
 import os
+import shutil
 import signal
 import socket
 import stat
@@ -339,9 +340,25 @@ def _free_socket(port: int = 0) -> socket.socket:
     return sock
 
 
+def _refuse_real_herdr(temp: Path) -> None:
+    """Fail if the hub would run a herdr-app or hc outside pytest's temp folders."""
+    from agent_canvas.hub import machines
+
+    for program in ("herdr-app", machines.HC):
+        found = shutil.which(program)
+        if found and not Path(found).resolve().is_relative_to(temp.resolve()):
+            pytest.fail(
+                f"The test hub would run the real {program} ({found}): the stub of "
+                "no_real_herdr is not first on PATH."
+            )
+
+
 @pytest.fixture
 def hub(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[HubHandle]:
     """
     Start a real hub on a free port with temp state, config and project dirs.
@@ -356,6 +373,7 @@ def hub(
     from agent_canvas.config import Config
     from agent_canvas.hub.app import create_app
 
+    _refuse_real_herdr(tmp_path_factory.getbasetemp())
     state_dir = tmp_path / "state"
     config_dir = tmp_path / "config"
     project_dir = tmp_path / "project"

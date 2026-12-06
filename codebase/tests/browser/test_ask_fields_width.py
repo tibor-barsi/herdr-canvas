@@ -44,12 +44,25 @@ SHORT = [
 ]
 
 
-def show(owner, make, fields: list[dict], width: int, scheme: str = "light") -> None:  # noqa: ANN001
+def show(
+    owner,  # noqa: ANN001
+    make,  # noqa: ANN001
+    fields: list[dict],
+    width: int,
+    scheme: str = "light",
+    name: str = "alpha",
+) -> None:
     owner.page.emulate_media(color_scheme=scheme)
     owner.page.set_viewport_size({"width": width, "height": 900})
     config = {"form": "fields", "question": "Which?", "fields": fields}
-    make(block("canvas-ask", "q", config))
+    make(block("canvas-ask", "q", config), name)
     wait_ask(owner)
+    # Wait for this card, not any card: an earlier card can still be on screen.
+    owner.frame.wait_for_function(
+        "(n) => { const e = document.querySelector('canvas-ask');"
+        " return !!(e && e.shadowRoot.querySelectorAll('.field').length === n); }",
+        arg=len(fields),
+    )
 
 
 def measure(owner) -> dict:  # noqa: ANN001
@@ -96,7 +109,8 @@ def test_ask_07_a_long_label_uses_the_free_width(owner, make, width, lines) -> N
 def test_ask_07_controls_keep_their_natural_width(owner, make) -> None:  # noqa: ANN001
     show(owner, make, SHORT, 900)
     narrow = measure(owner)["rows"][0]["width"]
-    show(owner, make, MIXED, 900)
+    # Its own session: a rewrite of the same page.html was sometimes never shown.
+    show(owner, make, MIXED, 900, name="beta")
     widths = [row["width"] for row in measure(owner)["rows"]]
     assert widths[4] == pytest.approx(narrow, abs=1), widths
     assert widths[1] > widths[4], widths

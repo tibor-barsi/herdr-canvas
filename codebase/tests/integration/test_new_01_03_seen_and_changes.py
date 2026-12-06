@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import httpx
@@ -51,15 +52,16 @@ def show(hub, folder: Path, name: str, text: str) -> None:  # noqa: ANN001
 
 
 def save(folder: Path, name: str, text: str) -> None:
-    """Make ``text`` the page and its newest version, whoever saves it first.
+    """Write the page as an agent does; wait until the hub has it as its newest version.
 
-    The page file is written first so a late watcher event finds the same text
-    as the history and saves no extra version.
+    The test does not write the history itself: beside the hub's watcher, a late
+    watcher save of an older read came out as an extra version.
     """
     (folder / name).write_text(text)
-    history = PageHistory(folder)
-    history.save(name, text.encode())
-    assert history.latest(name)[1] == text.encode()
+    deadline = time.monotonic() + 10
+    while (PageHistory(folder).latest(name) or (0, b""))[1] != text.encode():
+        assert time.monotonic() < deadline, "the hub did not save the new version"
+        time.sleep(0.02)
 
 
 def entry(folder: Path, name: str = "page.html") -> dict:
