@@ -415,14 +415,23 @@ async def _purge_archived(services: Services) -> None:
 
 
 async def _poll_herdr(services: Services) -> None:
-    """Read the Herdr app once a second; send the ``herdr`` view when it changed."""
+    """Read the Herdr app once a second; send the ``herdr`` view when it changed.
+
+    A failed poll is logged (once per distinct error) and the next one goes on.
+    """
+    logged = None
     while True:
-        paired = services.herdr_app.paired()
-        if await asyncio.to_thread(services.herdr_app.poll):
-            services.state.channel.publish("herdr")
-        followed = services.registry.follow()
-        if followed or services.herdr_app.paired() != paired:
-            services.state.channel.publish("tabs")
+        try:
+            paired = services.herdr_app.paired()
+            if await asyncio.to_thread(services.herdr_app.poll):
+                services.state.channel.publish("herdr")
+            followed = services.registry.follow()
+            if followed or services.herdr_app.paired() != paired:
+                services.state.channel.publish("tabs")
+        except Exception as error:  # noqa: BLE001  # one bad poll must not end the view
+            if repr(error) != logged:
+                logger.exception("herdr poll failed: %s", error)
+                logged = repr(error)
         await asyncio.sleep(HERDR_POLL_SECONDS)
 
 
