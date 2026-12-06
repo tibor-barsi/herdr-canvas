@@ -444,8 +444,7 @@ class PageWatcher:
         page : str
             Page file name in the session folder.
         push : bool, optional
-            Send the new content to the shells (default True). ``show`` passes
-            False because the frame loads the file itself.
+            Send the new content to the shells (default True).
         notify : bool, optional
             Call ``on_page_change`` for a new version (default True). ``show``
             passes False because its route does the rest itself.
