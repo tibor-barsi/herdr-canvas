@@ -6,9 +6,11 @@ from __future__ import annotations
 
 import copy
 import os
+import time
 from pathlib import Path
 
 import pytest
+from playwright.sync_api import Error as PlaywrightError
 
 from .support import call
 from .test_hcw_01_herdr_window import pane, session
@@ -91,11 +93,30 @@ class World:
         app = owner.hub.app.state.services.herdr_app
         app.snapshot = lambda: copy.deepcopy(self.herdr)
         app.focus = lambda _snapshot, key, value: self.sent.append((key, value)) or True
-        self.page.wait_for_selector(".hv-row .hv-name >> text=lab")
+        self.wait_for_herdr_row()
         self.page.wait_for_function("(id) => activeId === id", arg=a)
         self.page.wait_for_function("keyMap.current('pane.go:right').length > 0")
         # The page frame must hold the forwarded keys before a key is pressed in it.
         self.page.wait_for_timeout(400)
+
+    def wait_for_herdr_row(self) -> None:
+        """Wait for the space row "lab"; on a timeout keep a trace and the hub's view."""
+        tracing = self.page.context.tracing
+        tracing.start(snapshots=True)
+        try:
+            self.page.wait_for_selector(".hv-row .hv-name >> text=lab")
+        except PlaywrightError as error:
+            folder = Path(__file__).parents[2] / "test-results" / "traces"
+            folder.mkdir(parents=True, exist_ok=True)
+            trace = folder / f"herdr-row-{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}.zip"
+            tracing.stop(path=trace)
+            last = self.owner.hub.app.state.services.herdr_app.last
+            raise AssertionError(
+                f"no Herdr row 'lab'; trace {trace}; hub: available={last['available']}, "
+                f"spaces={[s['name'] for s in last['spaces']]}, "
+                f"windows={len(self.owner.hub.state.shells)}"
+            ) from error
+        tracing.stop()
 
     def press(self, key: str) -> None:
         self.page.keyboard.press(key)
