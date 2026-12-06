@@ -56,7 +56,8 @@ def until(page, check, timeout: float = 15.0):  # noqa: ANN001, ANN201
 def call(owner, method: str, path: str, **kwargs) -> dict:  # noqa: ANN001
     """Call the hub API while keeping Playwright's event loop running."""
     hub = owner.hub
-    kwargs.setdefault("timeout", 15)
+    # A look may take the hub's own budget (window 10 s + settle 5 s): wait longer.
+    kwargs.setdefault("timeout", 40 if path.endswith("/look") else 15)
     with ThreadPoolExecutor(1) as pool:
         future = pool.submit(
             httpx.request,
