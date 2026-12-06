@@ -444,10 +444,11 @@ def test_com_13_a_lasso_and_a_text_selection_follow_their_page_after_a_resize(
             " return [r.x, r.y]; })()"
         )
 
-    until(
-        studio.page,
-        lambda: temp_box()[0] == pytest.approx(words(studio, "five")["x"], abs=2),
-    )
+    def on_word() -> bool:  # both coordinates: y may settle a frame after x
+        word = words(studio, "five")
+        return temp_box() == pytest.approx([word["x"], word["y"]], abs=2)
+
+    until(studio.page, on_word)
     word = words(studio, "five")
     temp = temp_box()
     assert temp[0] == pytest.approx(word["x"], abs=2)
