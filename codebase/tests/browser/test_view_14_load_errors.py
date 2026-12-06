@@ -79,6 +79,7 @@ def test_view_12_a_look_of_a_picture_shows_the_picture_and_no_error(
 
 
 @pytest.mark.hub_config(show_audit=True)
+@pytest.mark.timing  # show waits 2 s for the load report (RENDER_WAIT_SECONDS)
 def test_view_14_show_loads_the_page_headless_and_reports_the_reason_or_null(
     studio, headless
 ) -> None:  # noqa: ANN001
