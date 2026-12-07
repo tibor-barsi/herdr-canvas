@@ -159,6 +159,25 @@ def test_hca_01_pairing_is_cached_per_terminal(herdr: HerdrApp, tmp_path: Path) 
     assert snap["spaces"][0]["tabs"][0]["panes"][0]["session"] == "sess-a"
 
 
+def test_hca_01_claude_started_after_the_shell_pairs(
+    herdr: HerdrApp, tmp_path: Path
+) -> None:
+    """A pane read while its shell was in front pairs once Claude runs in it.
+
+    Herdr can already name the pane's app while the shell is still the
+    foreground process; the shell lives on under Claude, so a pid kept from that
+    read would never lead to a session file.
+    """
+    hc_get = tmp_path / "bin" / "hc_get_t2.json"
+    claude = hc_get.read_text()
+    hc_get.write_text(json.dumps({"foreground": {"name": "bash", "pid": 4100}}))
+    (tmp_path / "proc" / "4100").mkdir()
+    assert herdr.snapshot()["spaces"][0]["tabs"][0]["panes"][0]["session"] is None
+    hc_get.write_text(claude)
+    snap = herdr.snapshot()
+    assert snap["spaces"][0]["tabs"][0]["panes"][0]["session"] == "sess-a"
+
+
 def test_hca_01_unavailable_herdr(herdr: HerdrApp, tmp_path: Path) -> None:
     """A failing or missing command gives available false and every session in other."""
     (tmp_path / "bin" / "ls.json").write_text("not json")

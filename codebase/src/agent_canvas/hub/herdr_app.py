@@ -282,7 +282,10 @@ class HerdrApp:
             if not (self.proc_dir / str(pid)).exists():
                 return None
             self._pids[terminal] = pid
-        return self._read(self._claude_sessions() / f"{pid}.json").get("sessionId")
+        session = self._read(self._claude_sessions() / f"{pid}.json").get("sessionId")
+        if not session:  # e.g. the shell, still in front when Herdr named the app
+            self._pids.pop(terminal, None)
+        return session
 
     @staticmethod
     def _roots(docs: dict[str, Any], prefix: str = "") -> dict[str, Any]:
