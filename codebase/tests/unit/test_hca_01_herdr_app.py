@@ -344,14 +344,36 @@ def test_hca_01_remote_color_is_keyed_by_prefixed_id(
 def test_hca_01_remote_session_file_is_read_once_per_pid(
     herdr: HerdrApp, tmp_path: Path
 ) -> None:
-    """The session file is read again only when the terminal's pid changes."""
+    """Within 10 s the session file is read again only for a new pid."""
     bin_dir = _add_remote(herdr, tmp_path)
+    herdr.clock = lambda: 100.0
     herdr.snapshot()
     session_file = bin_dir / "remote_remote_home_.claude_sessions_77.json"
     session_file.write_text(json.dumps({"sessionId": "changed"}))
     assert herdr.snapshot()["spaces"][2]["tabs"][0]["panes"][0]["session"] == "sess-r"
     (bin_dir / "hc_get_rm_t1.json").write_text(json.dumps({"foreground": {"pid": 78}}))
     assert herdr.snapshot()["spaces"][2]["tabs"][0]["panes"][0]["session"] is None
+
+
+def test_hca_01_remote_claude_that_switches_its_session_id_pairs_with_the_new_one(
+    herdr: HerdrApp, tmp_path: Path
+) -> None:
+    """A resumed Claude starts under a new id and then takes the resumed one.
+
+    The same process writes the new id to its session file; the pane follows it
+    at a later read, and a failed read keeps the pairing it had.
+    """
+    bin_dir = _add_remote(herdr, tmp_path)
+    now = [100.0]
+    herdr.clock = lambda: now[0]
+    herdr.snapshot()
+    session_file = bin_dir / "remote_remote_home_.claude_sessions_77.json"
+    session_file.write_text(json.dumps({"sessionId": "resumed"}))
+    now[0] += 10
+    assert herdr.snapshot()["spaces"][2]["tabs"][0]["panes"][0]["session"] == "resumed"
+    session_file.unlink()
+    now[0] += 10
+    assert herdr.snapshot()["spaces"][2]["tabs"][0]["panes"][0]["session"] == "resumed"
 
 
 def test_hca_01_remote_session_file_written_late_still_pairs(
