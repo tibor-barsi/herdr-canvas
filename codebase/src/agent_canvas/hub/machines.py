@@ -142,13 +142,21 @@ class Machines:
             return False
         return True
 
+    def _shown(self, machine: Machine, session_id: Any) -> bool:
+        """Whether ``machine``'s copy of ``session_id`` is the one to list.
+
+        Not when this hub's copy wins, nor when another machine runs it.
+        """
+        running = self.running_on(session_id)
+        return not self._local(session_id) and running in (None, machine)
+
     def tabs(self) -> list[dict[str, Any]]:
         """Return the remote sessions' tabs, machine by machine."""
         return [
             t
             for m in self.machines.values()
             for t in m.sessions
-            if not self._local(t["id"])
+            if self._shown(m, t["id"])
         ]
 
     def closed(self) -> list[dict[str, Any]]:
@@ -157,7 +165,7 @@ class Machines:
             t
             for m in self.machines.values()
             for t in m.closed
-            if not self._local(t["id"])
+            if self._shown(m, t["id"])
         ]
 
     def owner_of(self, session_id: Any) -> Machine | None:
