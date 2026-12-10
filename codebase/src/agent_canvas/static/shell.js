@@ -1200,9 +1200,19 @@ function onShow(message, initial) {
     const url = frameUrl(tab, message.page);
     if (url !== currentUrl) loadFrame(url);
     else if (active.readyCount < active.loadCount) beginLoad(active);
+    reportShown(liveFrames.get(url));
   } else {
     if (!initial) markNews(tab, false);
     renderTabs();
+  }
+}
+
+// A frame the window already holds does not load again, so its page sends no new load
+// report; the hub, which waits for one after each show (CLI-03), hears it from here.
+// A frame still loading reports by itself.
+function reportShown(record) {
+  if (record && record.readyCount > 0 && !record.old) {
+    sendToHub({type: "page-report", url: record.url, name: "loaded", data: null});
   }
 }
 
