@@ -21,7 +21,14 @@ from agent_canvas.hub.headless import HeadlessRenderer
 from helpers import decode_png, own_draft
 
 from .conftest import _launch_env
-from .scene_fixtures import box_stl, glb_cube, torus_stl, two_solid_step
+from .scene_fixtures import (
+    box_stl,
+    glb_cube,
+    hollow_box_stl,
+    open_box_stl,
+    torus_stl,
+    two_solid_step,
+)
 from .solids import cube_step
 from .support import block, call
 
@@ -355,6 +362,26 @@ def test_scn_03_reset_returns_to_the_initial_camera_and_fit_frames_the_visible_p
 # ---- SCN-04: section plane --------------------------------------------------------------
 
 
+RED = "#e15759"
+RED_CAP = (234, 137, 139)  # RED lightened 30 % towards white
+
+
+def centre_window(owner, half: int = 30) -> list:  # noqa: ANN001
+    """The pixels of a square around the middle of the canvas."""
+    rows = canvas_rows(owner)
+    y, x = len(rows) // 2, len(rows[0]) // 2
+    return [p for row in rows[y - half : y + half] for p in row[x - half : x + half]]
+
+
+def hatched(pixels, cap) -> tuple[float, float]:  # noqa: ANN001
+    """Shares of ``pixels`` in the cap colour and clearly darker than it (hatch lines)."""
+    plain = sum(near(p, cap, 25) for p in pixels)
+    lines = sum(
+        all(c < k - 25 for c, k in zip(p[:3], cap, strict=True)) for p in pixels
+    )
+    return plain / len(pixels), lines / len(pixels)
+
+
 def test_scn_04_section_plane_cuts_the_visible_box_and_shows_the_cut_faces(
     owner, make
 ) -> None:  # noqa: ANN001
@@ -368,11 +395,9 @@ def test_scn_04_section_plane_cuts_the_visible_box_and_shows_the_cut_faces(
     shadow(owner, "button[aria-label='Section plane X']").click()
     assert run(owner, "return el.renderer.clippingPlanes.length;") == 1
     assert run(owner, "return el.state.section.value;") == pytest.approx(10, abs=0.01)
-    # Looking from +X into the half that is kept (x <= 10): the far wall's inside
-    # shows in the flat cap colour.
-    rows = canvas_rows(owner)
-    middle = rows[len(rows) // 2][len(rows[0]) // 2]
-    assert near(middle, TEAL_CAP), middle
+    # Looking from +X into the half that is kept (x <= 10): the cut face shows in
+    # the cap colour (with hatch lines, see the test below).
+    assert hatched(centre_window(owner), TEAL_CAP)[0] > 0.3
     # Seen from the front, the slider moves the cut across the box: all of it at
     # one end, a thin slice at the other; flip keeps the other side.
     shadow(owner, "button[aria-label='front view']").click()
@@ -389,6 +414,70 @@ def test_scn_04_section_plane_cuts_the_visible_box_and_shows_the_cut_faces(
     assert run(owner, "return el.plane.normal.toArray();") == [1, 0, 0]
     shadow(owner, "button[aria-label='Section off']").click()
     assert run(owner, "return el.renderer.clippingPlanes.length;") == 0
+
+
+def test_scn_04_a_cut_solid_shows_a_hatched_face_that_follows_the_part(
+    owner, make
+) -> None:  # noqa: ANN001
+    files = {"a.stl": box_stl((0, 0, 0), (20, 20, 20))}
+    make(scene_page([{"src": "a.stl", "colour": TEAL}]), files=files)
+    wait_scene(owner)
+    shadow(owner, "button[aria-label='side view']").click()
+    shadow(owner, "button[aria-label='Section plane X']").click()
+    # The camera looks at the cut from the removed side: a face in the lightened
+    # colour with darker hatch lines, not the far wall's inside.
+    plain, lines = hatched(centre_window(owner), TEAL_CAP)
+    assert plain > 0.3 and lines > 0.1, (plain, lines)
+    button(owner, "flip").click()
+    run(owner, "el.placeCamera(el.visibleBox(), new el.THREE.Vector3(-1, 0, 0));")
+    plain, lines = hatched(centre_window(owner), TEAL_CAP)
+    assert plain > 0.3 and lines > 0.1, (plain, lines)
+    set_value(shadow(owner, ".part-row input[type=color]").nth(0), RED)
+    plain, lines = hatched(centre_window(owner), RED_CAP)
+    assert plain > 0.3 and lines > 0.1, (plain, lines)
+    # See-through parts get no cut face; hidden parts and section off show none.
+    set_value(shadow(owner, ".part-row input[type=range]").nth(0), "0.5")
+    assert hatched(centre_window(owner), RED_CAP)[1] == 0
+    set_value(shadow(owner, ".part-row input[type=range]").nth(0), "1")
+    assert hatched(centre_window(owner), RED_CAP)[1] > 0.1
+    shadow(owner, ".part-row input[type=checkbox]").nth(0).uncheck()
+    assert painted([centre_window(owner)]) == 0
+    shadow(owner, ".part-row input[type=checkbox]").nth(0).check()
+    shadow(owner, "button[aria-label='Section off']").click()
+    assert hatched(centre_window(owner), RED_CAP)[1] == 0
+
+
+@pytest.mark.parametrize("axis", ["x", "y", "z"])
+def test_scn_04_a_hollow_solid_shows_a_hatched_ring_on_every_axis(
+    owner, make, axis: str
+) -> None:  # noqa: ANN001
+    make(
+        scene_page([{"src": "h.stl", "colour": TEAL}]),
+        files={"h.stl": hollow_box_stl()},
+    )
+    wait_scene(owner)
+    shadow(owner, f"button[aria-label='Section plane {axis.upper()}']").click()
+    # Look at the cut from the removed side (the kept side is below the value).
+    view = {"x": [1, 0, 0], "y": [0, 1, 0], "z": [0, -0.001, 1]}[axis]
+    run(owner, "el.placeCamera(el.visibleBox(), new el.THREE.Vector3(...arg));", view)
+    # The cavity (the middle) shows the inner walls, unhatched; the wall around it is hatched.
+    assert hatched(centre_window(owner, 10), TEAL_CAP)[1] == 0
+    rows = canvas_rows(owner)
+    y, x = len(rows) // 2, len(rows[0]) // 2
+    wall = [p for row in rows[y - 10 : y + 10] for p in row[x - 130 : x - 100]]
+    assert hatched(wall, TEAL_CAP)[1] > 0.1
+
+
+def test_scn_04_an_open_shell_gets_no_cut_face(owner, make) -> None:  # noqa: ANN001
+    files = {
+        "s.stl": open_box_stl((0, 0, 0), (20, 20, 20)),
+        "a.stl": box_stl((30, 0, 0)),
+        "c.step": cube_step(10.0),
+    }
+    make(scene_page(parts_of("s.stl", "a.stl", "c.step")), files=files)
+    wait_scene(owner)
+    caps = run(owner, "return el.parts.map((p) => Boolean(p.cap));")
+    assert caps == [False, True, True]
 
 
 def test_scn_04_section_range_follows_the_visible_parts(owner, make) -> None:  # noqa: ANN001

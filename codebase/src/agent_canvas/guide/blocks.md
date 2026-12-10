@@ -153,7 +153,13 @@ the owner shows it), `split?` (STEP only: one part per solid, named from the
 file, grouped by `group` or the file name).
 The owner gets a part list (group rows and part rows with checkbox, colour and
 opacity), view buttons (iso, top, front, side, reset, fit), a section plane
-(X, Y or Z with slider and flip) and a Mark toggle. Parts show as they arrive;
+(X, Y or Z with slider and flip) and a Mark toggle. The section shows each cut
+part as a full body: its cut face is filled in a lighter shade of the part's
+colour with diagonal hatching (the direction alternates between neighbouring
+parts). See-through parts (opacity below 1) get no cut face, so they stay
+see-through. Only closed solids get one: a part whose surface is open (an STL
+shell with gaps) shows as a hollow shell, its inside in a lighter colour, with
+no fill. Parts show as they arrive;
 one that fails shows its error in its row and in `errors`. Rewriting the page or
 a part file keeps the owner's visibility, colours, section and camera. The 3D
 view appears in screenshots.
