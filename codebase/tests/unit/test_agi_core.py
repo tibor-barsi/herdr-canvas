@@ -14,7 +14,11 @@ from agent_canvas.cli import main
 from agent_canvas.guide_text import _read, blocks_text, core_text, guide_text
 from agent_canvas.hooks import closing_lines, format_events
 from agent_canvas.hub.routes.sessions import _next_step
-from agent_canvas.mcp_server import INSTRUCTIONS, create_server
+from agent_canvas.mcp_server import (
+    INSTRUCTIONS,
+    INSTRUCTIONS_CORE_FROM_HOOK,
+    create_server,
+)
 from helpers import PLUGIN_DIR
 
 pytestmark = pytest.mark.unit
@@ -65,6 +69,27 @@ def test_agi_11_the_mcp_instructions_carry_the_core_under_the_cap() -> None:
     assert text.endswith(core_text())
     assert "session_start" in text and "`session`" in text
     assert len(text) <= MCP_CAP, len(text)
+
+
+def test_agi_16_the_plugin_server_leaves_the_core_to_the_session_start_hook(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def received() -> str | None:
+        async with Client(create_server()) as client:
+            return client.instructions
+
+    monkeypatch.setenv("AGENT_CANVAS_CORE_FROM_HOOK", "1")
+    text = asyncio.run(received())
+    assert text == INSTRUCTIONS_CORE_FROM_HOOK
+    assert core_text() not in text and "SessionStart context" in text
+    assert "commands below" not in text and "session_start" not in text
+    monkeypatch.delenv("AGENT_CANVAS_CORE_FROM_HOOK")
+    assert asyncio.run(received()) == INSTRUCTIONS
+
+
+def test_agi_16_the_plugin_config_sets_the_variable() -> None:
+    server = json.loads((PLUGIN_DIR / ".mcp.json").read_text())["mcpServers"]
+    assert server["agent-canvas"]["env"] == {"AGENT_CANVAS_CORE_FROM_HOOK": "1"}
 
 
 def test_agi_12_guide_blocks_prints_the_block_reference(

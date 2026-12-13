@@ -47,6 +47,13 @@ INSTRUCTIONS = (
     "listens like `watch`.\n\n" + core_text()
 )
 
+INSTRUCTIONS_CORE_FROM_HOOK = (  # the Claude Code plugin sets the variable (.mcp.json)
+    "Pass your session id as `session` (from the SessionStart context). The tools "
+    "`session_path`, `look` and `show` do what the commands of the same names "
+    "do; `wait_for_feedback` listens like `watch`.\n\n"
+    "The canvas rules are in the SessionStart context."
+)
+
 Session = Annotated[
     str | None,
     Field(
@@ -79,7 +86,11 @@ def create_server() -> MCPServer:
     mcp.server.mcpserver.MCPServer
         The server; :func:`main` runs it on stdio.
     """
-    server = MCPServer("agent-canvas", instructions=INSTRUCTIONS)
+    from_hook = os.environ.get("AGENT_CANVAS_CORE_FROM_HOOK") == "1"
+    server = MCPServer(
+        "agent-canvas",
+        instructions=INSTRUCTIONS_CORE_FROM_HOOK if from_hook else INSTRUCTIONS,
+    )
 
     @server.tool()
     async def session_start(
