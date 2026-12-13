@@ -537,6 +537,66 @@ def test_ans_05_an_item_answered_before_the_wait_ends_it_at_once(shown) -> None:
     assert run.json["items"][0]["answer"]["answer"] == ["keep"]
 
 
+def test_ans_05_no_timeout_waits_until_the_item_is_answered(shown) -> None:  # noqa: ANN001
+    process = shown.spawn("answers", "--wait", "q1", "--no-timeout")
+    wait_listening(shown)
+    time.sleep(0.5)
+    assert process.poll() is None
+    shown.answer("q1", KEEP)
+    out, err = process.communicate(timeout=20)
+    assert process.returncode == 0, err
+    assert json.loads(out)["items"][0]["answer"]["answer"] == ["keep"]
+
+
+def test_ans_05_a_wait_without_limit_survives_a_hub_restart(shown, hub) -> None:  # noqa: ANN001
+    process = shown.spawn("answers", "--wait", "q1", "--no-timeout")
+    wait_listening(shown)
+    hub.restart()
+    wait_listening(shown)
+    assert process.poll() is None
+    shown.answer("q1", KEEP)
+    out, err = process.communicate(timeout=20)
+    assert process.returncode == 0, err
+    assert json.loads(out)["items"][0]["id"] == "q1"
+
+
+def test_ans_05_no_timeout_and_timeout_together_are_a_usage_error(shown) -> None:  # noqa: ANN001
+    run = shown.cli(
+        "answers", "--wait", "q1", "--no-timeout", "--timeout", "5",
+        "--session", shown.id,
+    )  # fmt: skip
+    assert run.code == 2
+    assert not shown.hub.listening(shown.id)
+
+
+# ---- ANS-07: an answer equal to the Ask's default says so ----
+
+
+def test_ans_07_an_answer_equal_to_the_default_is_marked_everywhere(shown) -> None:  # noqa: ANN001
+    shown.answer("q2", {"answer": ["keep"]})
+    row = shown.item("q2")
+    assert row["answer"]["is_default"] is True
+    [event] = [e for e in shown.events() if e["target"]["canvas_id"] == "q2"]
+    assert event["value"]["is_default"] is True
+    assert format_events([event]).splitlines()[1] == (
+        "answer q2 (page.html): keep [the default]"
+    )
+    process = shown.spawn("watch", "--count", "1", "--timeout", "5")
+    out, _ = process.communicate(timeout=20)
+    assert json.loads(out.splitlines()[0])["value"]["is_default"] is True
+
+
+def test_ans_07_another_answer_or_an_ask_without_default_is_not_marked(shown) -> None:  # noqa: ANN001
+    shown.answer("q2", {"answer": ["change"]})
+    shown.answer("q1", {"answer": ["keep"]})
+    assert "is_default" not in shown.item("q2")["answer"]
+    assert "is_default" not in shown.item("q1")["answer"]
+    shown.answer("q2", {"answer": ["keep"], "other": "or maybe"})
+    assert "is_default" not in shown.item("q2")["answer"]
+    events = shown.events()
+    assert not any("[the default]" in format_events([e]) for e in events)
+
+
 # ---- ANS-06 and CLI-06: every route ----
 
 

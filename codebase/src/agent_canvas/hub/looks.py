@@ -51,7 +51,9 @@ MAX_AUDIT_BYTES = 200_000
 NO_RENDERER = (
     "No renderer is available. Open the canvas window (`agent-canvas open`) so "
     "that it can render the page, or install a Chromium (set "
-    "AGENT_CANVAS_BROWSER to its path) for headless rendering."
+    "AGENT_CANVAS_BROWSER to its path) for headless rendering; Playwright's "
+    "own: `python -m playwright install chromium-headless-shell` in the tool's "
+    "own environment."
 )
 WINDOW_SILENT = (
     "The canvas tab is connected but did not answer the render request in "
@@ -62,6 +64,11 @@ WINDOW_OLDER = (
     "The canvas tab did not answer the render request: the canvas tab runs an "
     "older version; it reloads by itself, or reload it. Or install a Chromium "
     "(set AGENT_CANVAS_BROWSER to its path) for headless rendering."
+)
+STALE_WINDOW_NOTE = (
+    "The window runs an older version than the hub and rendered this itself, "
+    "so `--full` or newer checks may be missing; reload the canvas tab, or "
+    "install a Chromium for headless rendering."
 )
 
 
@@ -795,7 +802,8 @@ class LookService:
         failures: list[RenderFailed] = []
         self.window_problem = None
         same_scheme = window is not None and window[1].scheme == job.scheme
-        if window is not None and same_scheme:
+        stale = window is not None and self._stale(window[1])
+        if window is not None and same_scheme and not stale:
             outcome = await self._try(self._ask_window(window[0], job), failures)
             if outcome is not None:
                 return outcome
@@ -804,16 +812,20 @@ class LookService:
             outcome = await self._try(self.headless.render(job, access), failures)
             if outcome is not None:
                 return outcome
-        if window is not None and not same_scheme:
-            # A window cannot render another colour scheme; better its own than
-            # nothing, and the answer says which one it is.
+        if window is not None and (stale or not same_scheme):
+            # A window cannot render another colour scheme, and one that runs an
+            # older build may lack what the look asks for (``full``); better it
+            # than nothing, and the answer says so.
             own = replace(job, scheme=window[1].scheme)
             outcome = await self._try(self._ask_window(window[0], own), failures)
             if outcome is not None:
-                outcome.notes.append(
-                    f"The window renders {outcome.scheme}; {job.scheme} was "
-                    "requested but no headless browser is available."
-                )
+                if not same_scheme:
+                    outcome.notes.append(
+                        f"The window renders {outcome.scheme}; {job.scheme} was "
+                        "requested but no headless browser is available."
+                    )
+                if stale:
+                    outcome.notes.append(STALE_WINDOW_NOTE)
                 return outcome
         detail = "; ".join(str(failure) for failure in failures)
         silent = any(isinstance(failure, WindowSilent) for failure in failures)
@@ -822,6 +834,10 @@ class LookService:
             headline = self._silent_window_message(window[1])
             self.window_problem = headline
         raise LookError("failed", f"{headline} ({detail})" if detail else headline)
+
+    def _stale(self, info: WindowInfo) -> bool:
+        """Tell whether a window reports a build other than the hub's."""
+        return info.build is not None and info.build != self.state.build_id
 
     def _silent_window_message(self, info: WindowInfo) -> str:
         """Say why a connected window did not answer (SHELL-05, SHELL-06)."""

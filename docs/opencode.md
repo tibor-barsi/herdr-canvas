@@ -51,7 +51,8 @@ options, geometry, the status of a long run).
    keep the printed session id (pass it as `session` to the agent-canvas MCP
    tools, or as `--session` to the command).
 2. Run `agent-canvas guide` once and follow it: where pages go, how to listen
-   for feedback; `agent-canvas guide blocks` is the block reference.
+   for feedback; `agent-canvas guide blocks` lists the page elements,
+   `agent-canvas guide blocks NAME...` shows them in full.
 3. At the start of every turn, call the `pending` tool (or
    `agent-canvas pending --session <id>`) to pick up queued feedback.
 4. Call `pending` at the start of every task too, and call `answers` (tool or

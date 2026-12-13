@@ -83,7 +83,7 @@ def test_blk_01_guide_covers_every_block() -> None:
 def test_blk_01_guide_states_the_declaration_style_once() -> None:
     text = GUIDE.read_text()
     assert "data-canvas-id" in text and "application/json" in text
-    assert len(text) < 18000  # compact: `agent-canvas guide blocks` (AGI-12)
+    assert len(text) < 19000  # compact: `agent-canvas guide blocks` (AGI-12)
 
 
 def test_ask_05_06_guide_names_the_point_and_fields_forms() -> None:

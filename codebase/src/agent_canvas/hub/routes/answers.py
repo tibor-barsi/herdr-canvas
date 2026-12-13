@@ -132,6 +132,16 @@ def _steps(value: Any, item: Item) -> list[int]:
     return sorted(set(value))
 
 
+def _is_default(default: Any, answer: Any, other: str | None) -> bool:
+    """Whether the owner's answer is exactly the Ask's ``default``."""
+    if default is None or other:
+        return False
+    if isinstance(default, list) or isinstance(answer, list):
+        as_list = lambda v: v if isinstance(v, list) else [v]  # noqa: E731
+        return sorted(map(str, as_list(default))) == sorted(map(str, as_list(answer)))
+    return default == answer
+
+
 def _event_value(
     item: Item, given: Any, replaces: str | None, ticked: list[int]
 ) -> tuple[Any, str]:
@@ -147,6 +157,8 @@ def _event_value(
             "note": _text(given.get("note"), "note", MAX_NOTE),
             "replaces": replaces,
         }  # fmt: skip
+        if _is_default(item.default, given["answer"], value["other"]):
+            value["is_default"] = True
         return value, "answered"
     if item.kind == "do":
         status = given.get("status")
@@ -325,7 +337,10 @@ async def list_answers(request: Request, svc: Services) -> Response:
     if session is None:
         return failure(RegistryError("no-session", "Unknown session."))
     params = request.query_params
-    items = svc.answers.listing(
-        session.session_id, params.get("page"), params.get("open") == "1"
-    )
+    try:
+        items = svc.answers.listing(
+            session.session_id, params.get("page"), params.get("open") == "1"
+        )
+    except AnswerError as error:
+        return _refused(error)
     return JSONResponse({"session": session.session_id, "items": items})

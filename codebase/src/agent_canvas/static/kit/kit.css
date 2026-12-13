@@ -114,7 +114,8 @@ table.data .num { text-align: right; font-variant-numeric: tabular-nums;
 
 /* Design cards: <section class="cards"> of <article class="card"> with a header
    (title, .badge), .tiles and .panels (up to three blocks, side by side from
-   900px). Add "compare" to the section: cards become columns on shared rows. */
+   900px). Add "compare" to the section: cards become columns on shared rows, and wrap
+   to a new band of rows when they do not fit side by side. */
 .cards { display: grid; gap: var(--s3); grid-template-columns: minmax(0, 1fr); }
 .cards > .card { display: flex; flex-direction: column; gap: var(--s3);
   padding: var(--s3) var(--s3) var(--s4); min-width: 0; }
@@ -142,8 +143,8 @@ table.data .num { text-align: right; font-variant-numeric: tabular-nums;
 @media (min-width: 900px) {
   .cards:not(.compare) .panels { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 }
-.cards.compare { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(21rem, 1fr);
-  grid-template-rows: repeat(5, auto); overflow-x: auto; padding: 2px 2px var(--s2); }
+.cards.compare { grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr));
+  padding: 2px 2px var(--s2); }
 .cards.compare > .card { display: grid; grid-row: span 5; grid-template-rows: subgrid;
   align-content: start; padding-bottom: var(--s3); }
 .cards.compare .panels { display: contents; }

@@ -47,6 +47,13 @@ INSTRUCTIONS = (
     "listens like `watch`.\n\n" + core_text()
 )
 
+INSTRUCTIONS_CORE_FROM_HOOK = (  # the Claude Code plugin sets the variable (.mcp.json)
+    "Pass your session id as `session` (from the SessionStart context). The tools "
+    "`session_path`, `look` and `show` do what the commands of the same names "
+    "do; `wait_for_feedback` listens like `watch`.\n\n"
+    "The canvas rules are in the SessionStart context."
+)
+
 Session = Annotated[
     str | None,
     Field(
@@ -79,7 +86,11 @@ def create_server() -> MCPServer:
     mcp.server.mcpserver.MCPServer
         The server; :func:`main` runs it on stdio.
     """
-    server = MCPServer("agent-canvas", instructions=INSTRUCTIONS)
+    from_hook = os.environ.get("AGENT_CANVAS_CORE_FROM_HOOK") == "1"
+    server = MCPServer(
+        "agent-canvas",
+        instructions=INSTRUCTIONS_CORE_FROM_HOOK if from_hook else INSTRUCTIONS,
+    )
 
     @server.tool()
     async def session_start(
@@ -402,10 +413,11 @@ def create_server() -> MCPServer:
         def work() -> dict[str, Any]:
             sid = _session(session)
             client = _client()
+            name = f"{page}.html" if page and not Path(page).suffix else page
             if not wait:
                 if timeout_s is not None:
                     raise CliError("usage", "timeout_s needs wait.")
-                query = {"page": page, "open": "1" if open else None}
+                query = {"page": name, "open": "1" if open else None}
                 tail = urlencode({k: v for k, v in query.items() if v})
                 path = f"/api/sessions/{sid}/answers" + (f"?{tail}" if tail else "")
                 return client.request("GET", path)
@@ -414,7 +426,7 @@ def create_server() -> MCPServer:
             seconds, note = _clamp(
                 DEFAULT_TIMEOUT_S if timeout_s is None else timeout_s
             )
-            result, _ = wait_answers(client, sid, ids or [], page, seconds)
+            result, _ = wait_answers(client, sid, ids or [], name, seconds)
             return _with_note(result, note)
 
         return await _run(work)

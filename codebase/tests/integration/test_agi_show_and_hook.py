@@ -60,8 +60,18 @@ def test_agi_06_show_ends_with_a_next_step_naming_the_page_title(cli) -> None:  
     }  # fmt: skip
     assert '"Pick the infill"' in data["next"]
     assert "next message" in data["next"]
-    assert "agent-canvas watch --timeout 540" in data["next"]
-    assert "Monitor" in data["next"]
+    assert "agent-canvas answers --wait --no-timeout" in data["next"]
+    assert "background command" in data["next"]
+
+
+def test_agi_23_without_a_window_the_next_step_says_no_window_showed_it(
+    cli, hub
+) -> None:  # noqa: ANN001
+    (folder_of(cli) / "ask.html").write_text(ASK_PAGE)
+    data = cli("show", "ask", "--session", "a").json
+    assert data["rendered"] is False
+    assert data["next"].startswith('No window showed the page "Pick the infill"')
+    assert data["url"] in data["next"] and "Tell the owner" not in data["next"]
 
 
 def test_agi_06_without_a_title_tag_the_next_step_names_the_page(cli) -> None:  # noqa: ANN001

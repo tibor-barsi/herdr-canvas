@@ -99,6 +99,7 @@ def test_shell_05_no_window_keeps_the_open_the_window_message(
     result = look(cli, session)
     text = result.err + result.out
     assert result.code == 1 and NO_RENDERER.split(".")[0] in text
+    assert "python -m playwright install chromium-headless-shell" in text
     assert "did not answer" not in text and "older version" not in text
 
 
@@ -143,6 +144,44 @@ def test_shell_06_a_window_that_answers_is_not_blamed(
     shells({**WINDOW, "build": "old-build"}, answer=png_answer)
     result = look(cli, session)
     assert result.code == 0 and result.json["source"] == "window"
+
+
+def test_shell_06_a_window_of_an_older_build_is_not_trusted_when_headless_works(
+    cli, hub, session, shells
+) -> None:  # noqa: ANN001
+    from shellfake import png_answer
+
+    headless = FakeHeadless()
+    hub.state.looks.headless = headless
+    window = shells({**WINDOW, "build": "old-build"}, answer=png_answer)
+    window.messages.clear()
+    result = cli("look", "--full", "--session", session["id"])
+    assert result.code == 0 and result.json["source"] == "headless"
+    assert headless.jobs[0].full is True
+    assert "render" not in window.types()
+
+
+def test_shell_06_a_window_of_the_current_build_is_still_asked_first(
+    cli, hub, session, shells
+) -> None:  # noqa: ANN001
+    from shellfake import png_answer
+
+    hub.state.looks.headless = FakeHeadless()
+    shells({**WINDOW, "build": hub.state.build_id}, answer=png_answer)
+    result = cli("look", "--session", session["id"])
+    assert result.code == 0 and result.json["source"] == "window"
+    assert result.json["notes"] == []
+
+
+def test_shell_06_an_older_window_alone_renders_and_the_answer_says_so(
+    cli, hub, session, shells
+) -> None:  # noqa: ANN001
+    from shellfake import png_answer
+
+    shells({**WINDOW, "build": "old-build"}, answer=png_answer)
+    result = cli("look", "--session", session["id"])
+    assert result.code == 0 and result.json["source"] == "window"
+    assert any("older version" in n for n in result.json["notes"])
 
 
 # ---- SHELL-08: the show audit says why it is unavailable --------------------------

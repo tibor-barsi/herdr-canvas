@@ -41,8 +41,13 @@ def skill_body() -> str:
 # ---- CLI-13 -------------------------------------------------------------
 
 
-def test_cli_13_guide_equals_the_skill_body(capsys: pytest.CaptureFixture[str]) -> None:
-    assert guide_output(capsys) == skill_body()
+def test_cli_13_guide_prints_the_guide_and_the_skill_points_to_it(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from agent_canvas.guide_text import guide_text
+
+    assert guide_output(capsys) == guide_text()
+    assert "`agent-canvas guide`" in skill_body()
 
 
 def test_cli_13_skill_front_matter_names_the_skill() -> None:
@@ -60,7 +65,7 @@ def test_cli_13_guide_covers_agents_with_and_without_monitor(
 def test_cli_13_guide_blocks_prints_the_block_reference_agi_12(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    assert main(["guide", "blocks"]) == 0
+    assert main(["guide", "blocks", "--all"]) == 0
     text = capsys.readouterr().out
     for tag in ("canvas-choices", "canvas-plot", "canvas-model"):
         assert f"<{tag}" in text
@@ -79,10 +84,14 @@ INSTRUCTIONS = {
     4: ["ToolSearch", "select:Monitor", "agent-canvas watch", "under Monitor",
         "10 minutes", "`timeout_ms` 600000", "--timeout 540", "watch-ended",
         '"renew": true'],
-    5: ["Without Monitor", "blocking `ask`", "agent-canvas watch --count 1 --timeout",
-        "wait_for_feedback", "`pending` at the start of every turn"],
+    5: ["No background commands", "blocking `ask`",
+        "agent-canvas watch --count 1 --timeout", "wait_for_feedback",
+        "`pending` at the start of every turn"],
     6: ["Bash timeout above its own `--timeout`"],
     7: ["carries an `event` id", "Do not act on it a second time"],
+    8: ["Default, any agent with background commands", "`run_in_background`",
+        "agent-canvas answers --wait --no-timeout",
+        "Say nothing while it runs"],
 }  # fmt: skip
 
 

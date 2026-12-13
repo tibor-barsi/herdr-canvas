@@ -26,6 +26,8 @@ travels with the owner's next send; do not act on them alone.
 
 ## `canvas-choices`
 
+Live selection on the page: the pick travels with the owner's next send and is not an answer.
+
 Example: `<canvas-choices data-canvas-id="design"><script type="application/json">{"options": [{"id": "a", "title": "Ribbed"}, {"id": "b", "title": "Lattice"}]}</script></canvas-choices>`
 
 This is live selection: the owner picks on the page and the pick travels with
@@ -44,6 +46,8 @@ with `submit` this block only shows "Sent", a receipt and Change.
 
 ## `canvas-buttons`
 
+Buttons whose clicks reach you as events.
+
 Example: `<canvas-buttons data-canvas-id="ctl"><script type="application/json">{"buttons": [{"id": "stop", "label": "Stop", "style": "danger"}]}</script></canvas-buttons>`
 
 Config: `buttons` (list of `{id, label, style?}`; `style` is `default`,
@@ -52,6 +56,8 @@ Produces: press -> `button` event, `value` = the button id (the button shows
 "Sent" for one second).
 
 ## `canvas-textbox`
+
+A text field whose text reaches you as an event.
 
 Example: `<canvas-textbox data-canvas-id="note"><script type="application/json">{"label": "Why?", "multiline": true}</script></canvas-textbox>`
 
@@ -62,6 +68,8 @@ event, `value` = the text.
 
 ## `canvas-table`
 
+A table the owner can sort and select rows in.
+
 Example: `<canvas-table data-canvas-id="runs"><script type="application/json">{"columns": ["run", "error"], "rows": [["r1", 0.2]], "key": "run", "select": "single"}</script></canvas-table>`
 
 Config: `columns` (list of names), `rows` (list of lists), `key?` (a column name
@@ -71,6 +79,8 @@ Produces: row click -> `select` action, value = list of selected row keys (the
 `key` column value, or the row index without `key`).
 
 ## `canvas-progress`
+
+A progress bar with a label and a running, done or failed status.
 
 Example: `<canvas-progress data-canvas-id="job"><script type="application/json">{"value": 3, "max": 10, "label": "Solving", "status": "running"}</script></canvas-progress>`
 
@@ -84,6 +94,8 @@ a `button` event `stop` arrives; stop the job and rewrite `status`).
 
 ## `canvas-markdown`
 
+Formatted text with maths and lists, inline or from a Markdown file.
+
 Example: `<canvas-markdown data-canvas-id="notes"><script type="text/markdown">Energy $E=mc^2$ and a **list**.</script></canvas-markdown>`
 
 Config: `text` (markdown), or `src` (a `.md` file in the page folder), or a
@@ -92,6 +104,8 @@ child `<script type="text/markdown">` with the markdown itself (no JSON needed).
 Display only.
 
 ## `canvas-plot`
+
+An interactive Plotly chart.
 
 Example: `<canvas-plot data-canvas-id="spectrum"><script type="application/json">{"data": [{"x": [1, 2, 3], "y": [2, 5, 3], "mode": "lines+markers"}], "layout": {"xaxis": {"title": {"text": "f (Hz)"}}}}</script></canvas-plot>`
 
@@ -115,6 +129,8 @@ uses the mode bar) -> `plot-select` action, value `{points, total}` with at most
 
 ## `canvas-image`
 
+A picture the owner can zoom and pan.
+
 Example: `<canvas-image data-canvas-id="photo"><script type="application/json">{"src": "photo.png", "alt": "Test part"}</script></canvas-image>`
 
 Config: `src` (an image file in the page folder), `alt?`.
@@ -125,6 +141,8 @@ Produces: click -> `image-click` action, value `{x, y}` in image pixels
 (0,0 = top-left pixel of the picture, whatever the zoom).
 
 ## `canvas-model`
+
+A 3D view of one STL or STEP part.
 
 Example: `<canvas-model data-canvas-id="part"><script type="application/json">{"src": "bracket.step", "units": "mm", "colour": "#2a9d8f"}</script></canvas-model>`
 
@@ -139,6 +157,8 @@ Produces: mark click -> `model-mark` action, value `{point, normal, label}`
 viewer, `label` the marker number).
 
 ## `canvas-scene`
+
+A 3D view of several parts, grouped and coloured, described in a JSON file.
 
 Example: `<canvas-scene data-canvas-id="asm"><script type="application/json">{"src": "asm.json"}</script></canvas-scene>`
 with `asm.json` in the page folder:
@@ -162,6 +182,8 @@ Produces: mark click -> `scene-mark` action, value `{point, normal, label, part}
 
 ## `canvas-report`
 
+A card for news: a plan, a result or a finding.
+
 Example: `<canvas-report data-canvas-id="r1"><script type="application/json">{"type": "result", "title": "Yield at 131 MPa", "text": "Failed at 152 MPa.\n- run 7"}</script><canvas-plot ...></canvas-report>`
 
 Config: `type?` (`plan`, `result` or `finding`, default `result`), `title`, `text?`
@@ -170,6 +192,8 @@ A card, display only. Child elements (plots, tables, images) go inside it.
 
 ## `canvas-alert`
 
+A card for something wrong, with a hazard stripe.
+
 Example: `<canvas-alert data-canvas-id="a1"><script type="application/json">{"title": "Bed fell to 42 C", "text": "Limit 60 C."}</script></canvas-alert>`
 
 Config: `title`, `text?`. A card with a hazard stripe, display only; it reads
@@ -177,6 +201,8 @@ Config: `title`, `text?`. A card with a hazard stripe, display only; it reads
 No other card goes inside a card (error box); an Ask or Do may.
 
 ## `canvas-ask`
+
+One question to the owner with an answer form; the answer comes back to you as feedback.
 
 Example: `<canvas-ask data-canvas-id="q-infill"><script type="application/json">{"question": "Which infill?", "options": ["gyroid", "lines"], "recommended": "gyroid"}</script></canvas-ask>`
 
@@ -204,6 +230,8 @@ pixels `{x, y}`, or `{point, normal, part?}`). Form `fields` (`fields` 1 to 12 o
 
 ## `canvas-decision`
 
+A card with what you decided, which the owner may change.
+
 Example: `<canvas-decision data-canvas-id="d1"><script type="application/json">{"text": "I chose PETG", "why": "Tough enough for snap fits.", "ref": "d-mat", "date": "2026-11-09"}</script></canvas-decision>`
 
 Config: `text`, `why?` (folded), `ref?` (id in the project's decision log), `date?`.
@@ -213,6 +241,8 @@ you read it. Also record the decision in the project's log.
 
 ## `canvas-live`
 
+A card for a part that updates, showing its age.
+
 Example: `<canvas-live data-canvas-id="l1"><script type="application/json">{"title": "Job", "updated": "2026-11-10T12:00:00Z", "stale_after": 600}</script><canvas-progress ...></canvas-live>`
 
 Config: `title`, `text?`, `updated?` (ISO time of the last update; rewrite it
@@ -221,6 +251,8 @@ with the content), `stale_after?` (seconds, default 600). Reads
 and turns grey. Display only; children update in place.
 
 ## `canvas-do`
+
+Steps the owner runs by hand, answered Done, Problem or Later.
 
 Example: `<canvas-do data-canvas-id="w1"><script type="application/json">{"title": "Re-seat the plug", "where": "work, ~/project", "steps": [{"text": "Switch off"}, {"text": "Run the check", "run": "uv run check", "expect": "exit 0"}]}</script></canvas-do>`
 
@@ -232,6 +264,8 @@ themselves. Ticks are stored, no event. Done, Problem... (a note) and Later give
 a `todo` event, status `done`, `problem` or `later`, with the ticked steps.
 
 ## `canvas-animation`
+
+A video or a series of pictures played as an animation.
 
 Example: `<canvas-animation data-canvas-id="mode3"><script type="application/json">{"frames": ["m3-00.png", "m3-01.png", "m3-02.png"], "fps": 8, "loop": true}</script></canvas-animation>`
 
@@ -246,6 +280,8 @@ at the first). Rewriting the file reloads it and keeps the position.
 
 ## `canvas-document`
 
+A Markdown or PDF file shown in its own scrolling window.
+
 Example: `<canvas-document data-canvas-id="spec"><script type="application/json">{"src": "spec.pdf", "height": 480}</script></canvas-document>`
 
 Config: `src` (a `.md`, `.markdown` or `.pdf` file in the page folder), `height?`
@@ -256,6 +292,8 @@ page folder (not a subfolder) as a page of its own. Gives no events.
 
 ## `canvas-file`
 
+A file on disk: type, name, folder and a Copy button for its path.
+
 Example: `<canvas-file data-canvas-id="out"><script type="application/json">{"path": "/data/run4/result.csv", "size": "2.1 MB", "note": "Raw results"}</script></canvas-file>`
 
 Config: `path` (absolute, required), `size?`, `date?`, `machine?`, `note?` (shown as written). Shows
@@ -263,6 +301,8 @@ a type badge, name and folder, with Copy for the path. "Open" shows only for a M
 or picture file directly in the page folder. Gives no events.
 
 ## `canvas-source`
+
+A claim with its source and status, which the owner can doubt.
 
 Example: `<canvas-source data-canvas-id="e-mod"><script type="application/json">{"claim": "E = 70 GPa", "source": "Handbook p. 4", "status": "verified"}</script></canvas-source>`
 
@@ -272,6 +312,8 @@ type a reason: a `text` event.
 
 ## `canvas-metrics`
 
+Tiles of values checked against their limits, with the previous value.
+
 Example: `<canvas-metrics data-canvas-id="kpi"><script type="application/json">{"tiles": [{"label": "Safety factor", "value": 1.8, "min": 1.5}, {"label": "Mass", "value": 412, "unit": "g", "previous": 400}]}</script></canvas-metrics>`
 
 Config: `tiles` (1 to 12: `label`, `value`, `unit?`, `min?`, `max?`, `previous?`), `near?` (default 0.1:
@@ -280,12 +322,16 @@ limits; never give a state. Shows the limit and the change from `previous` in pe
 
 ## `canvas-compare`
 
+Two pictures side by side or in a slider.
+
 Example: `<canvas-compare data-canvas-id="cmp"><script type="application/json">{"before": "a.png", "after": "b.png", "mode": "slider"}</script></canvas-compare>`
 
 Config: `before`, `after` (pictures in the page folder), `mode?` (`side` default, or `slider`:
 one over the other), `before_label?`, `after_label?`. For a verdict put it inside a `canvas-ask`.
 
 ## Design kit
+
+A shared stylesheet and classes for a good-looking page without writing CSS.
 
 For a good-looking page without writing CSS, link the shared stylesheet in
 `<head>`: `<link rel="stylesheet" href="/static/kit/kit.css">` (it follows the

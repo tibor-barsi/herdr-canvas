@@ -273,6 +273,12 @@ def build_parser() -> argparse.ArgumentParser:
         "the timeout",
     )
     answers.add_argument("--timeout", type=float, help="seconds (default: ask_timeout)")
+    answers.add_argument(
+        "--no-timeout",
+        action="store_true",
+        help="with --wait: wait until answered, however long (run it as a "
+        "background command)",
+    )
     answers.set_defaults(handler=_cmd_answers)
     comment = commands.add_parser(
         "comment", help="read, answer and close the owner's comments"
@@ -312,8 +318,11 @@ def build_parser() -> argparse.ArgumentParser:
         "topic",
         nargs="?",
         choices=["blocks"],
-        help="blocks: the block reference",
+        help="blocks: the page elements (an index; the elements named in NAME in "
+        "full)",
     )
+    guide.add_argument("names", nargs="*", metavar="NAME", help="elements of blocks")
+    guide.add_argument("--all", action="store_true", help="blocks: every element")
     guide.set_defaults(handler=_cmd_guide)
     mcp = commands.add_parser("mcp", help="run the MCP server on stdio")
     mcp.set_defaults(handler=_cmd_mcp)
@@ -574,16 +583,26 @@ def _cmd_show(arguments: argparse.Namespace) -> int:
     )
 
 
+def _page_file(name: str | None) -> str | None:
+    """Add ``.html`` to a bare page name, as ``show`` and ``look`` take it."""
+    return f"{name}.html" if name and not Path(name).suffix else name
+
+
 def _cmd_page_kind(arguments: argparse.Namespace) -> int:
     """Set a page's kind (LIFE-01)."""
-    body = {"action": "kind", "name": arguments.name, "kind": arguments.kind}
+    body = {
+        "action": "kind",
+        "name": _page_file(arguments.name),
+        "kind": arguments.kind,
+    }
     path = f"/api/sessions/{_session_id(arguments)}/pages"
     return emit_result(_client().request("POST", path, body))
 
 
 def _cmd_page_change(arguments: argparse.Namespace) -> int:
     """Archive, close, restore, extend, pin or unpin a page (LIFE-04, 05, 15)."""
-    body = {"action": arguments.page_action, "name": arguments.name}
+    name = _page_file(arguments.name)
+    body = {"action": arguments.page_action, "name": name}
     path = f"/api/sessions/{_session_id(arguments)}/pages"
     return emit_result(_client().request("POST", path, body))
 
@@ -667,18 +686,27 @@ def _cmd_answers(arguments: argparse.Namespace) -> int:
     from urllib.parse import urlencode
 
     session_id = _session_id(arguments)
+    arguments.page = _page_file(arguments.page)
+    if arguments.no_timeout and arguments.timeout is not None:
+        raise CliError("usage", "--no-timeout does not combine with --timeout.")
     if arguments.wait is None:
-        if arguments.timeout is not None:
-            raise CliError("usage", "--timeout needs --wait.")
+        if arguments.timeout is not None or arguments.no_timeout:
+            raise CliError("usage", "--timeout and --no-timeout need --wait.")
         query = {"page": arguments.page, "open": "1" * arguments.open}
         tail = urlencode({k: v for k, v in query.items() if v})
         path = f"/api/sessions/{session_id}/answers" + (f"?{tail}" if tail else "")
         return emit_result(_client().request("GET", path))
-    from agent_canvas.answers import wait_answers
+    from agent_canvas.answers import wait_answers, wait_answers_without_limit
     from agent_canvas.config import ConfigError, load_config
 
     if arguments.open:
         raise CliError("usage", "--open does not combine with --wait.")
+    if arguments.no_timeout:
+        return emit_result(
+            *wait_answers_without_limit(
+                _client(), session_id, arguments.wait, arguments.page
+            )
+        )
     try:
         timeout = arguments.timeout or load_config().ask_timeout_seconds
     except ConfigError as error:
@@ -696,9 +724,8 @@ def _cmd_comment_list(arguments: argparse.Namespace) -> int:
     from urllib.parse import urlencode
 
     session_id = _session_id(arguments)
-    query = {
-        k: v for k, v in (("page", arguments.page), ("all", "1" * arguments.all)) if v
-    }
+    page = _page_file(arguments.page)
+    query = {k: v for k, v in (("page", page), ("all", "1" * arguments.all)) if v}
     path = f"/api/sessions/{session_id}/comments"
     if query:
         path += "?" + urlencode(query)
@@ -708,7 +735,7 @@ def _cmd_comment_list(arguments: argparse.Namespace) -> int:
 def _cmd_comment_reply(arguments: argparse.Namespace) -> int:
     """Answer a comment, optionally marking it done (RPL-02)."""
     body = {
-        "page": arguments.page,
+        "page": _page_file(arguments.page),
         "n": arguments.n,
         "text": arguments.text,
         "done": arguments.done,
@@ -720,7 +747,7 @@ def _cmd_comment_reply(arguments: argparse.Namespace) -> int:
 
 def _cmd_comment_done(arguments: argparse.Namespace) -> int:
     """Mark comments done (RPL-02)."""
-    body = {"page": arguments.page, "n": arguments.n}
+    body = {"page": _page_file(arguments.page), "n": arguments.n}
     path = f"/api/sessions/{_session_id(arguments)}/comments/done"
     return emit_result(_client().request("POST", path, body))
 
@@ -909,10 +936,29 @@ def _cmd_uninstall_tunnel(arguments: argparse.Namespace) -> int:
 
 def _cmd_guide(arguments: argparse.Namespace) -> int:
     """Print the guideline (the plugin skill body, CLI-13) or the block reference."""
-    from agent_canvas.guide_text import blocks_text, guide_text
+    from agent_canvas.guide_text import (
+        blocks_index_text,
+        blocks_sections_text,
+        blocks_text,
+        guide_text,
+    )
 
-    topics = {"blocks": blocks_text}
-    sys.stdout.write(topics.get(arguments.topic, guide_text)())
+    if arguments.topic is None and (arguments.names or arguments.all):
+        raise CliError("usage", "NAME and --all belong to `guide blocks`.")
+    if arguments.all and arguments.names:
+        raise CliError("usage", "--all does not combine with names.")
+    if arguments.topic is None:
+        text = guide_text()
+    elif arguments.all:
+        text = blocks_text()
+    elif arguments.names:
+        try:
+            text = blocks_sections_text(arguments.names)
+        except ValueError as error:
+            raise CliError("usage", str(error)) from error
+    else:
+        text = blocks_index_text()
+    sys.stdout.write(text)
     sys.stdout.flush()
     return 0
 

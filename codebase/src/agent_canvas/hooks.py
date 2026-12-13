@@ -21,13 +21,14 @@ AGENT_NAME = "claude-code"
 HOOK_NAMES = ("session-start", "user-prompt-submit", "session-end", "stop")
 STOP_REMINDER = (
     "agent-canvas: a question you put on the canvas is still open and nothing is "
-    "listening for the answer. Start `agent-canvas watch --timeout 540` under "
-    "Monitor, or tell the owner to reply in the terminal when they have answered."
+    "listening for the answer. Start `agent-canvas answers --wait "
+    "--no-timeout` as a background command, or tell the owner to reply in the "
+    "terminal when they have answered."
 )
 STOP_REMINDER_COUNTED = (  # a Do box waits too (D-65)
     "agent-canvas: {} on the canvas and nothing is listening. Start "
-    "`agent-canvas watch --timeout 540` under Monitor, or tell the owner to reply "
-    "in the terminal when they have answered."
+    "`agent-canvas answers --wait --no-timeout` as a background command, or tell "
+    "the owner to reply in the terminal when they have answered."
 )
 ITEM_EVENTS = ("answer", "todo", "change")  # one line each when they name a card
 NOTE_CHARS = 200
@@ -404,7 +405,8 @@ def _item_line(event: dict[str, Any]) -> str:
         parts.append(f"other: {_one_line(value['other'])}")
     if value.get("note"):
         parts.append(f"note: {_one_line(value['note'])[:NOTE_CHARS]}")
-    return head + " · ".join(parts)
+    mark = " [the default]" if value.get("is_default") else ""
+    return head + " · ".join(parts) + mark
 
 
 def _one_line(text: Any) -> str:

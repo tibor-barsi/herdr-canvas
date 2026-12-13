@@ -141,13 +141,47 @@ def test_card_03_compare_aligns_the_rows_across_the_cards(owner, make) -> None: 
         )
         <= 0
     )
-    # Cards keep their columns: the row scrolls instead of the page.
+    # Too narrow for side by side: the cards wrap, one under the other.
     assert owner.frame.evaluate(
         "(() => { const c = document.querySelector('.cards.compare');"
-        " return c.scrollWidth > c.clientWidth; })()"
+        " return c.scrollWidth <= c.clientWidth; })()"
     )
     stacked = boxes(owner, ".card .panels > :nth-child(1)")
-    assert len({round(b["top"]) for b in stacked}) == 1
+    assert len({round(b["left"]) for b in stacked}) == 1
+    assert len({round(b["top"]) for b in stacked}) == 3
+
+
+def compare_page(count: int) -> str:
+    cards = "".join(
+        card(n + 1, (120, 200 + 40 * (n % 2), 160), 3 + n % 3) for n in range(count)
+    )
+    return (
+        f"<!doctype html><html><head>{KIT}</head><body><main class='page'>"
+        f'<section class="cards compare">{cards}</section></main></body></html>'
+    )
+
+
+def test_card_03_four_compare_cards_wrap_instead_of_hiding_the_fourth(
+    owner, make
+) -> None:  # noqa: ANN001
+    make(compare_page(4))
+    resize(owner, 1500)  # the page frame is about 1250 px wide
+    section = boxes(owner, ".cards.compare")[0]
+    cards = boxes(owner, ".card")
+    assert owner.frame.evaluate(
+        "(() => { const c = document.querySelector('.cards.compare');"
+        " return c.scrollWidth <= c.clientWidth; })()"
+    )
+    assert all(b["left"] + b["width"] <= section["left"] + section["width"] + 1
+               for b in cards), (section, cards)  # fmt: skip
+    rows = {round(b["top"]) for b in cards}
+    assert len(rows) == 2, cards  # three side by side, the fourth on a new band
+    headers = boxes(owner, ".card header")
+    for band in rows:
+        same = [
+            h for h, b in zip(headers, cards, strict=True) if round(b["top"]) == band
+        ]
+        assert len({round(h["top"]) for h in same}) == 1
 
 
 def test_card_03_normal_mode_does_not_align_rows(owner, make) -> None:  # noqa: ANN001

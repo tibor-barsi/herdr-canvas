@@ -54,7 +54,7 @@ def frame_csp(port: int, token: str) -> str:
         "'wasm-unsafe-eval'; "
         f"style-src {f}/static/ {f}/s/{t}/ 'unsafe-inline'; "
         f"img-src {f}/s/{t}/ {f}/static/ data: blob:; "
-        f"font-src {f}/static/ data:; "
+        f"font-src {f}/static/ {f}/s/{t}/ data:; "
         f"media-src {f}/s/{t}/ data: blob:; "
         f"connect-src {f}/s/{t}/ {f}/static/ data: blob:; "
         "worker-src blob:; form-action 'none'; frame-src 'none'; base-uri 'none'"

@@ -29,11 +29,10 @@ copies the draft to `infill.html` and shows it: `{"page": "infill.html", ...,
 \"Infill for the bracket\" is on the canvas. ..."}`. Do what `next` says; exit
 code 1 means nothing was shown.
 
-**The answer.** Under Monitor, `agent-canvas watch --timeout 540` prints it as
-one line: `{"type": "event", "kind": "answer", "page": "infill.html", "target":
-{"canvas_id": "q-infill", ...}, "value": {"question": "Which infill ...",
-"form": "one", "answer": ["gyroid"], "other": null, "note": "fine, go on",
-"replaces": null}, ...}`. Without a watch it comes with the owner's next
+**The answer.** The background `agent-canvas answers --wait --no-timeout` ends
+with the answered items: `{"session": ..., "items": [{"id": "q-infill", "state":
+"answered", "answer": {"form": "one", "answer": ["gyroid"], "note": "fine, go
+on", ...}, ...}]}`. With nothing waiting it comes with the owner's next
 message:
 
 ```text
@@ -55,7 +54,7 @@ Act on the answers, todos and changes above, say so in your reply, and record de
    shared answer field. An Ask or Do without `default` (what you go on with)
    waits as needs you: watch for it, or tell the owner to reply when done.
    `agent-canvas answers [--open]` lists answers; `agent-canvas answers --wait
-   [ID...] --timeout N` blocks until each is answered (exit 6 at the timeout).
+   [ID...] --no-timeout` blocks until each is answered.
    Use the terminal question tool for one quick pick, a `canvas-ask` when it
    needs a picture, there are several questions, or it can wait. The `ask` command is not the `canvas-ask` card: it
    puts one question in the window and waits. Do not make answer buttons by
@@ -86,6 +85,10 @@ because the page changed, read it, merge, publish again.
    the SessionStart context and `AGENT_CANVAS_SESSION` is set for Bash. Others:
    `agent-canvas session start --agent <name>` (MCP: `session_start`) once.
 
+A PDF for review goes on the canvas as the PDF itself: `agent-canvas show
+FILE.pdf --copy ABS_PATH`, run again after each rebuild so comments anchor on
+the current text; never wrap a PDF in an HTML page.
+
 For a PDF, Markdown file or picture `show` gives `viewer_error`: null, or
 `pdf-corrupt`, `pdf-password`, `image-undecodable` or `image-too-large`.
 
@@ -105,30 +108,32 @@ before you tell the owner the page is ready; `info` items are judgement calls.
 `new_page`) writes `NAME.TAG.draft.html`; replace its `(replace)` placeholders;
 `new --list` describes the templates. The kit stylesheet `/static/kit/kit.css`
 and its classes (`.page`, `.cards`, `.panels`, `.badge`, ...) are in
-`agent-canvas guide blocks`.
+`agent-canvas guide blocks kit`.
 
-## Getting feedback: ask, watch or pending
+## Getting feedback: ask, answers, watch or pending
 
 `ask` puts one question to the owner and waits (`agent-canvas ask "Which one?"
---choice A --choice B --timeout 300`; `ask --block ID` waits for a block). `result` leaves a
-result card at the end of a job. `watch` streams every feedback event as a JSON
-line. `pending` returns what is queued and marks it delivered.
+--choice A --choice B --timeout 300`; `ask --block ID` waits for a block). `answers --wait` waits for cards, `watch`
+streams every feedback event as a JSON line, `pending` returns the queued ones.
 
-6. With Monitor (Claude Code): load it with ToolSearch `select:Monitor`; start
-   `agent-canvas watch --timeout 540` under Monitor with `timeout_ms` 600000
-   (Monitor ends a watch after 10 minutes at the latest). On
-   `{"type": "watch-ended", ..., "renew": true}` or when Monitor reports it
-   expired, start it again; with `renew: false` do not. Act on each event line,
-   say nothing otherwise. Exit code 3: start it again (it starts the hub).
-   Ending a turn with a waiting question or to-do and nothing listening
-   brings a one-time reminder.
-7. Without Monitor (opencode and others): listen with a blocking `ask`, a
-   foreground `agent-canvas watch --count 1 --timeout N`, or the
-   `wait_for_feedback` tool. Run `pending` at the start of every turn.
-8. Give a foreground `ask` or `watch` a Bash timeout above its own `--timeout`
-   (`ask` defaults to 540 s; use `--timeout 300`, Bash 330000 ms).
+6. Default, any agent with background commands (Claude Code: Bash with
+   `run_in_background`): after showing questions or to-dos, start `agent-canvas
+   answers --wait --no-timeout`; it ends when every waiting item is answered
+   (hours are fine, a hub restart too). Say nothing while it runs. Start it again
+   for later items. Without a listener, a one-time reminder comes at turn end.
+7. Only when each event is needed as it happens (comments, sends, clicks):
+   ToolSearch `select:Monitor`, then `agent-canvas watch --timeout 540` under
+   Monitor, `timeout_ms` 600000 (10 minutes at most). On `{"type": "watch-ended",
+   ..., "renew": true}` or when Monitor reports it expired, start it again; with
+   `renew: false` do not. Act on each event line. Exit code 3: start it again.
+8. No background commands (opencode and others): blocking `ask`, a foreground
+   `agent-canvas watch --count 1 --timeout N`, or `wait_for_feedback`; run
+   `pending` at the start of every turn. Give a foreground `ask` or `watch` a Bash
+   timeout above its own `--timeout` (`ask` defaults to 540 s).
 9. An action that carries an `event` id was already delivered as an event. Do
    not act on it a second time.
+   An answer with `is_default: true` is the Ask's `default` word for word: the
+   owner sent it with the default filled in, or typed the same.
 
 An event has `kind` (`send`, `button`, `choice`, `text`, `answer`, `custom`),
 `target`, `value`; a `send` adds `message`, `actions`, `comments` and

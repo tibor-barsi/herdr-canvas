@@ -14,15 +14,19 @@ from agent_canvas.cli import main
 from agent_canvas.guide_text import _read, blocks_text, core_text, guide_text
 from agent_canvas.hooks import closing_lines, format_events
 from agent_canvas.hub.routes.sessions import _next_step
-from agent_canvas.mcp_server import INSTRUCTIONS, create_server
+from agent_canvas.mcp_server import (
+    INSTRUCTIONS,
+    INSTRUCTIONS_CORE_FROM_HOOK,
+    create_server,
+)
 from helpers import PLUGIN_DIR
 
 pytestmark = pytest.mark.unit
 
 SKILL = PLUGIN_DIR / "skills" / "agent-canvas" / "SKILL.md"
-CORE_CAP = 1300
+CORE_CAP = 1450
 MCP_CAP = 4096
-SKILL_WORD_CAP = 1700
+SKILL_WORD_CAP = 150
 
 
 def skill_body() -> str:
@@ -31,6 +35,28 @@ def skill_body() -> str:
 
 def loop_section() -> str:
     return guide_text().split("## The loop, worked through", 1)[1].split("\n## ", 1)[0]
+
+
+def test_agi_23_the_next_step_gives_the_address_unless_a_window_showed_the_page(
+    tmp_path: Path,
+) -> None:
+    page = tmp_path / "infill.html"
+    page.write_text("<title>Infill</title>")
+    shown = _next_step("infill.html", page, None, True, "http://x/y")
+    assert shown.startswith('Tell the owner the page "Infill" is on the canvas.')
+    assert "http://x/y" not in shown
+    for state in (False, "pending"):
+        text = _next_step("infill.html", page, None, state, "http://x/y")
+        assert text.startswith('No window showed the page "Infill"')
+        assert "Give the owner this address: http://x/y" in text
+        assert "Tell the owner" not in text and "answers --wait" in text
+
+
+def test_agi_24_the_guide_says_how_to_show_a_pdf_for_review() -> None:
+    text = " ".join(guide_text().split())
+    assert "agent-canvas show FILE.pdf --copy ABS_PATH" in text
+    assert "run again after each rebuild" in text
+    assert "never wrap a PDF in an HTML page" in text
 
 
 def test_agi_09_the_core_is_one_file_under_the_cap() -> None:
@@ -45,15 +71,14 @@ def test_agi_09_the_core_names_cards_loop_and_where_answers_come_from() -> None:
         "`canvas-ask`", "`canvas-do`", "`canvas-report`", "`canvas-decision`",
         "`canvas-alert`", "agent-canvas look NAME --draft",
         "agent-canvas show NAME --publish", "tell the owner the page title",
-        "agent-canvas watch --timeout 540", "owner's next message", "`pending`",
+        "agent-canvas answers --wait --no-timeout", "owner's next message", "`pending`",
         "agent-canvas guide blocks",
     ):  # fmt: skip
         assert phrase in core, phrase
 
 
-def test_agi_09_the_guide_and_the_skill_start_with_the_core() -> None:
+def test_agi_09_the_guide_starts_with_the_core() -> None:
     assert guide_text().startswith(core_text() + "\n\n")
-    assert skill_body().startswith(core_text() + "\n\n")
 
 
 def test_agi_11_the_mcp_instructions_carry_the_core_under_the_cap() -> None:
@@ -68,10 +93,31 @@ def test_agi_11_the_mcp_instructions_carry_the_core_under_the_cap() -> None:
     assert len(text) <= MCP_CAP, len(text)
 
 
+def test_agi_16_the_plugin_server_leaves_the_core_to_the_session_start_hook(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def received() -> str | None:
+        async with Client(create_server()) as client:
+            return client.instructions
+
+    monkeypatch.setenv("AGENT_CANVAS_CORE_FROM_HOOK", "1")
+    text = asyncio.run(received())
+    assert text == INSTRUCTIONS_CORE_FROM_HOOK
+    assert core_text() not in text and "SessionStart context" in text
+    assert "commands below" not in text and "session_start" not in text
+    monkeypatch.delenv("AGENT_CANVAS_CORE_FROM_HOOK")
+    assert asyncio.run(received()) == INSTRUCTIONS
+
+
+def test_agi_16_the_plugin_config_sets_the_variable() -> None:
+    server = json.loads((PLUGIN_DIR / ".mcp.json").read_text())["mcpServers"]
+    assert server["agent-canvas"]["env"] == {"AGENT_CANVAS_CORE_FROM_HOOK": "1"}
+
+
 def test_agi_12_guide_blocks_prints_the_block_reference(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    assert main(["guide", "blocks"]) == 0
+    assert main(["guide", "blocks", "--all"]) == 0
     text = capsys.readouterr().out
     assert text == blocks_text()
     assert text.startswith("# Blocks")
@@ -80,26 +126,86 @@ def test_agi_12_guide_blocks_prints_the_block_reference(
     assert "Kit classes:" in text
 
 
-def test_agi_12_guide_without_a_topic_is_the_skill_body_without_the_blocks(
+def blocks_output(capsys: pytest.CaptureFixture[str], *args: str) -> tuple[int, str]:
+    code = main(["guide", "blocks", *args])
+    return code, capsys.readouterr().out
+
+
+def test_agi_17_guide_blocks_prints_the_preamble_and_an_index(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    code, text = blocks_output(capsys)
+    full = blocks_text()
+    assert code == 0 and len(text) < len(full) / 3
+    assert text.startswith(full.split("\n## ", 1)[0].strip())
+    assert "## `canvas-" not in text
+    lines = [line for line in text.splitlines() if line.startswith("- `")]
+    names = re.findall(r"^## `?(canvas-[a-z]+|Design kit)`?$", full, re.M)
+    assert len(lines) == len(names) == 23
+    for line in lines:  # name, then a summary sentence
+        assert re.fullmatch(r"- `[a-z-]+`: [A-Z][^\n]+\.", line), line
+    assert "- `canvas-ask`: One question" in text and "- `kit`: " in text
+    assert "`agent-canvas guide blocks NAME [NAME...]`" in text.splitlines()[-1]
+
+
+def test_agi_17_guide_blocks_with_names_prints_the_preamble_and_those_sections(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    code, text = blocks_output(capsys, "ask", "kit")
+    assert code == 0
+    assert text.startswith("# Blocks")
+    assert text.count("\n## ") == 2
+    assert "## `canvas-ask`" in text and "## Design kit" in text
+    assert "## `canvas-plot`" not in text and "Kit classes:" in text
+    again = blocks_output(capsys, "canvas-ask", "ask")
+    assert again[1].count("## `canvas-ask`") == 1
+
+
+def test_agi_17_an_unknown_block_name_is_a_usage_error_listing_the_valid_ones(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["guide", "blocks", "ask", "nope"]) == 2
+    captured = capsys.readouterr()
+    out = captured.out + captured.err
+    assert "usage" in out and "'nope'" in out
+    assert "ask, decision" in out and "kit" in out
+
+
+def test_agi_17_all_and_names_do_not_combine(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["guide", "blocks", "--all", "ask"]) == 2
+
+
+def test_agi_12_guide_without_a_topic_is_the_guide_without_the_blocks(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     assert main(["guide"]) == 0
     text = capsys.readouterr().out
-    assert text == skill_body()
+    assert text == guide_text()
     assert "## `canvas-" not in text
     assert "`agent-canvas guide blocks`" in text
 
 
-def test_agi_13_the_skill_is_core_loop_cards_reference_in_that_order() -> None:
-    body = skill_body()
+def test_agi_13_the_guide_is_core_loop_cards_reference_in_that_order() -> None:
+    body = guide_text()
     headings = re.findall(r"^## (.+)$", body, re.M)
     assert headings[:2] == ["The loop, worked through", "Which card for which need"]
     assert len(headings) > 2  # the reference follows
 
 
-def test_agi_13_the_skill_stays_under_the_word_cap() -> None:
-    words = len(SKILL.read_text().split())
+def test_agi_15_the_skill_is_a_short_pointer_to_the_guide_commands() -> None:
+    words = len(skill_body().split())
     assert words <= SKILL_WORD_CAP, words
+    body = " ".join(skill_body().split())
+    for phrase in (
+        "session-start context", "run `agent-canvas guide`",
+        "`agent-canvas guide blocks`", "`agent-canvas guide blocks NAME...`",
+        "installed tool", "always current",
+    ):  # fmt: skip
+        assert phrase in body, phrase
+    assert core_text() not in skill_body()
+    assert "## The loop" not in body
 
 
 def test_agi_14_the_example_has_draft_look_publish_and_the_answer() -> None:
@@ -107,7 +213,8 @@ def test_agi_14_the_example_has_draft_look_publish_and_the_answer() -> None:
     for phrase in (
         "infill.TAG.draft.html", "agent-canvas look infill --draft", '"png":',
         '"audit": {"findings"', "agent-canvas show infill --publish", '"next":',
-        "agent-canvas watch --timeout 540", '"kind": "answer"', "owner's next message",
+        "agent-canvas answers --wait --no-timeout", '"state": "answered"',
+        "owner's next message",
     ):  # fmt: skip
         assert phrase in loop, phrase
 

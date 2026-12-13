@@ -429,7 +429,7 @@ SEC06 = (
     "script-src {f}/static/ {f}/s/{t}/ 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; "
     "style-src {f}/static/ {f}/s/{t}/ 'unsafe-inline'; "
     "img-src {f}/s/{t}/ {f}/static/ data: blob:; "
-    "font-src {f}/static/ data:; "
+    "font-src {f}/static/ {f}/s/{t}/ data:; "
     "media-src {f}/s/{t}/ data: blob:; "
     "connect-src {f}/s/{t}/ {f}/static/ data: blob:; "
     "worker-src blob:; form-action 'none'; frame-src 'none'; base-uri 'none'"

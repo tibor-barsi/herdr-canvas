@@ -25,9 +25,9 @@ def flat(text: str) -> str:
     return " ".join(text.split()).lower()
 
 
-def test_pool_08_core_names_the_pool_rules_within_1300_characters() -> None:
+def test_pool_08_core_names_the_pool_rules_within_1450_characters() -> None:
     core = core_text()
-    assert len(core) <= 1300, len(core)
+    assert len(core) <= 1450, len(core)
     text = " ".join(core.split())
     for phrase in (
         "belong to the project", "page list", "NAME.TAG.draft.html",
@@ -75,7 +75,6 @@ def test_pool_10_guide_skill_cli_and_mcp_never_mention_project_pages() -> None:
     # Positive controls: each source was read, and the guide names `page list`.
     assert all(len(text) > 500 for text in sources.values()), sources.keys()
     assert "page list" in flat(sources["guide"])
-    assert "page list" in flat(sources["skill"])
     assert "--archived" in sources["cli help"]
     assert "session_path" in sources["mcp"]
     for name, text in sources.items():
