@@ -37,6 +37,21 @@ def loop_section() -> str:
     return guide_text().split("## The loop, worked through", 1)[1].split("\n## ", 1)[0]
 
 
+def test_agi_23_the_next_step_gives_the_address_unless_a_window_showed_the_page(
+    tmp_path: Path,
+) -> None:
+    page = tmp_path / "infill.html"
+    page.write_text("<title>Infill</title>")
+    shown = _next_step("infill.html", page, None, True, "http://x/y")
+    assert shown.startswith('Tell the owner the page "Infill" is on the canvas.')
+    assert "http://x/y" not in shown
+    for state in (False, "pending"):
+        text = _next_step("infill.html", page, None, state, "http://x/y")
+        assert text.startswith('No window showed the page "Infill"')
+        assert "Give the owner this address: http://x/y" in text
+        assert "Tell the owner" not in text and "answers --wait" in text
+
+
 def test_agi_09_the_core_is_one_file_under_the_cap() -> None:
     core = core_text()
     assert core == _read("core.md").strip()

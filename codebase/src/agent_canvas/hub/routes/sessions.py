@@ -311,7 +311,9 @@ async def session_show(request: Request, svc: Services, publish: Publish) -> Res
             "rendered": rendered,
             "errors": state.page_status(pool, page).errors,
             "audit": audit,
-            "next": _next_step(page, path, body.get("title")),
+            "next": _next_step(
+                page, path, body.get("title"), rendered, state.frame_url(pool, page)
+            ),
             **({"kind": chosen["kind"], "set_by": chosen["set_by"]} if chosen else {}),
             **_audit_note(svc.looks, audit),
             **extra,
@@ -694,11 +696,24 @@ def _send_refused(message: str, status: int) -> Response:
     return JSONResponse(body, status_code=status)
 
 
-def _next_step(page: str, path: Path, given: str | None) -> str:
-    """Return the one-line next step after ``show`` (AGI-06, AGI-22)."""
+def _next_step(
+    page: str,
+    path: Path,
+    given: str | None,
+    rendered: bool | str = True,
+    url: str = "",
+) -> str:
+    """Return the one-line next step after ``show`` (AGI-06, AGI-22, AGI-23)."""
     title = given or _page_title(path) or page
+    if rendered is True:
+        told = f'Tell the owner the page "{title}" is on the canvas.'
+    else:
+        told = (
+            f'No window showed the page "{title}" (none is open, or it did not '
+            f"load in time). Give the owner this address: {url}"
+        )
     return (
-        f'Tell the owner the page "{title}" is on the canvas. Answers come with '
+        f"{told} Answers come with "
         "the owner's next message; to get them now, run `agent-canvas answers "
         "--wait --no-timeout` as a background command."
     )
