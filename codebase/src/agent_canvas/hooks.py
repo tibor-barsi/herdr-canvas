@@ -21,13 +21,14 @@ AGENT_NAME = "claude-code"
 HOOK_NAMES = ("session-start", "user-prompt-submit", "session-end", "stop")
 STOP_REMINDER = (
     "agent-canvas: a question you put on the canvas is still open and nothing is "
-    "listening for the answer. Start `agent-canvas watch --timeout 540` under "
-    "Monitor, or tell the owner to reply in the terminal when they have answered."
+    "listening for the answer. Start `agent-canvas answers --wait "
+    "--no-timeout` as a background command, or tell the owner to reply in the "
+    "terminal when they have answered."
 )
 STOP_REMINDER_COUNTED = (  # a Do box waits too (D-65)
     "agent-canvas: {} on the canvas and nothing is listening. Start "
-    "`agent-canvas watch --timeout 540` under Monitor, or tell the owner to reply "
-    "in the terminal when they have answered."
+    "`agent-canvas answers --wait --no-timeout` as a background command, or tell "
+    "the owner to reply in the terminal when they have answered."
 )
 ITEM_EVENTS = ("answer", "todo", "change")  # one line each when they name a card
 NOTE_CHARS = 200

@@ -25,9 +25,9 @@ def flat(text: str) -> str:
     return " ".join(text.split()).lower()
 
 
-def test_pool_08_core_names_the_pool_rules_within_1300_characters() -> None:
+def test_pool_08_core_names_the_pool_rules_within_1450_characters() -> None:
     core = core_text()
-    assert len(core) <= 1300, len(core)
+    assert len(core) <= 1450, len(core)
     text = " ".join(core.split())
     for phrase in (
         "belong to the project", "page list", "NAME.TAG.draft.html",

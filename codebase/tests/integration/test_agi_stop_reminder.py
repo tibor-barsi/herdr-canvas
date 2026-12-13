@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 import pytest
+from test_ans_answers import spawn  # noqa: F401
 from test_agi_show_and_hook import ASK_PAGE, folder_of  # noqa: F401
 from test_cli_watch import Watching, watching  # noqa: F401
 from test_hooks import SESSION, known, stdin_for  # noqa: F401
@@ -40,7 +41,7 @@ def show_page(cli, html: str) -> None:  # noqa: ANN001
 def test_agi_20_an_open_ask_and_no_listener_gives_one_reminder(cli, hub, known) -> None:  # noqa: ANN001
     show_page(cli, ASK_PAGE)
     text = reminder(stop_hook(cli))
-    assert "agent-canvas watch" in text and "Monitor" in text
+    assert "answers --wait --no-timeout" in text and "background" in text
     assert "terminal" in text
 
 
@@ -51,6 +52,20 @@ def test_agi_20_a_connected_listener_keeps_the_hook_silent(
     watching("--session", SESSION, "--timeout", "60")
     hub.wait_for(lambda: hub.listening(SESSION), timeout=15)
     assert reminder(stop_hook(cli)) == ""
+
+
+def test_agi_20_an_open_ended_answers_wait_keeps_the_hook_silent(
+    cli, hub, known
+) -> None:  # noqa: ANN001
+    show_page(cli, ASK_PAGE)
+    assert reminder(stop_hook(cli, "p0")) != ""  # the control: nobody listens
+    process = spawn(cli, "answers", "--wait", "--no-timeout", "--session", SESSION)
+    try:
+        hub.wait_for(lambda: hub.listening(SESSION), timeout=15)
+        assert reminder(stop_hook(cli, "p1")) == ""
+    finally:
+        process.kill()
+        process.communicate(timeout=10)
 
 
 def test_agi_20_an_ask_with_a_default_does_not_wait(cli, hub, known) -> None:  # noqa: ANN001

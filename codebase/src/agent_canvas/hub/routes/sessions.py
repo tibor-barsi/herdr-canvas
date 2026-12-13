@@ -699,8 +699,8 @@ def _next_step(page: str, path: Path, given: str | None) -> str:
     title = given or _page_title(path) or page
     return (
         f'Tell the owner the page "{title}" is on the canvas. Answers come with '
-        "the owner's next message; to get them now, run `agent-canvas watch "
-        "--timeout 540` under Monitor."
+        "the owner's next message; to get them now, run `agent-canvas answers "
+        "--wait --no-timeout` as a background command."
     )
 
 

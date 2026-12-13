@@ -273,6 +273,12 @@ def build_parser() -> argparse.ArgumentParser:
         "the timeout",
     )
     answers.add_argument("--timeout", type=float, help="seconds (default: ask_timeout)")
+    answers.add_argument(
+        "--no-timeout",
+        action="store_true",
+        help="with --wait: wait until answered, however long (run it as a "
+        "background command)",
+    )
     answers.set_defaults(handler=_cmd_answers)
     comment = commands.add_parser(
         "comment", help="read, answer and close the owner's comments"
@@ -667,18 +673,26 @@ def _cmd_answers(arguments: argparse.Namespace) -> int:
     from urllib.parse import urlencode
 
     session_id = _session_id(arguments)
+    if arguments.no_timeout and arguments.timeout is not None:
+        raise CliError("usage", "--no-timeout does not combine with --timeout.")
     if arguments.wait is None:
-        if arguments.timeout is not None:
-            raise CliError("usage", "--timeout needs --wait.")
+        if arguments.timeout is not None or arguments.no_timeout:
+            raise CliError("usage", "--timeout and --no-timeout need --wait.")
         query = {"page": arguments.page, "open": "1" * arguments.open}
         tail = urlencode({k: v for k, v in query.items() if v})
         path = f"/api/sessions/{session_id}/answers" + (f"?{tail}" if tail else "")
         return emit_result(_client().request("GET", path))
-    from agent_canvas.answers import wait_answers
+    from agent_canvas.answers import wait_answers, wait_answers_without_limit
     from agent_canvas.config import ConfigError, load_config
 
     if arguments.open:
         raise CliError("usage", "--open does not combine with --wait.")
+    if arguments.no_timeout:
+        return emit_result(
+            *wait_answers_without_limit(
+                _client(), session_id, arguments.wait, arguments.page
+            )
+        )
     try:
         timeout = arguments.timeout or load_config().ask_timeout_seconds
     except ConfigError as error:

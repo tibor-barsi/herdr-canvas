@@ -60,8 +60,8 @@ def test_agi_06_show_ends_with_a_next_step_naming_the_page_title(cli) -> None:  
     }  # fmt: skip
     assert '"Pick the infill"' in data["next"]
     assert "next message" in data["next"]
-    assert "agent-canvas watch --timeout 540" in data["next"]
-    assert "Monitor" in data["next"]
+    assert "agent-canvas answers --wait --no-timeout" in data["next"]
+    assert "background command" in data["next"]
 
 
 def test_agi_06_without_a_title_tag_the_next_step_names_the_page(cli) -> None:  # noqa: ANN001

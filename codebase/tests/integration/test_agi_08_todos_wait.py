@@ -62,8 +62,8 @@ def test_agi_08_the_end_of_turn_reminder_counts_a_waiting_do(cli, hub, known) ->
     show_page(cli, DO_PAGE)
     assert reminder(stop_hook(cli, "p1")) == (
         "agent-canvas: 1 to-do waits on the canvas and nothing is listening. Start "
-        "`agent-canvas watch --timeout 540` under Monitor, or tell the owner to "
-        "reply in the terminal when they have answered."
+        "`agent-canvas answers --wait --no-timeout` as a background command, or tell "
+        "the owner to reply in the terminal when they have answered."
     )
 
 
@@ -74,6 +74,7 @@ def test_agi_08_with_no_waiting_do_the_reminder_is_today_s_text(
     assert reminder(stop_hook(cli, "p1")) == STOP_REMINDER
     assert STOP_REMINDER == (
         "agent-canvas: a question you put on the canvas is still open and nothing is "
-        "listening for the answer. Start `agent-canvas watch --timeout 540` under "
-        "Monitor, or tell the owner to reply in the terminal when they have answered."
+        "listening for the answer. Start `agent-canvas answers --wait --no-timeout` as "
+        "a background command, or tell the owner to reply in the terminal when "
+        "they have answered."
     )

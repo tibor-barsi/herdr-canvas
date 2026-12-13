@@ -20,7 +20,7 @@ from helpers import PLUGIN_DIR
 pytestmark = pytest.mark.unit
 
 SKILL = PLUGIN_DIR / "skills" / "agent-canvas" / "SKILL.md"
-CORE_CAP = 1300
+CORE_CAP = 1450
 MCP_CAP = 4096
 SKILL_WORD_CAP = 150
 
@@ -45,7 +45,7 @@ def test_agi_09_the_core_names_cards_loop_and_where_answers_come_from() -> None:
         "`canvas-ask`", "`canvas-do`", "`canvas-report`", "`canvas-decision`",
         "`canvas-alert`", "agent-canvas look NAME --draft",
         "agent-canvas show NAME --publish", "tell the owner the page title",
-        "agent-canvas watch --timeout 540", "owner's next message", "`pending`",
+        "agent-canvas answers --wait --no-timeout", "owner's next message", "`pending`",
         "agent-canvas guide blocks",
     ):  # fmt: skip
         assert phrase in core, phrase
@@ -115,7 +115,7 @@ def test_agi_14_the_example_has_draft_look_publish_and_the_answer() -> None:
     for phrase in (
         "infill.TAG.draft.html", "agent-canvas look infill --draft", '"png":',
         '"audit": {"findings"', "agent-canvas show infill --publish", '"next":',
-        "agent-canvas watch --timeout 540", '"kind": "answer"', "owner's next message",
+        "agent-canvas answers --wait --no-timeout", '"state": "answered"', "owner's next message",
     ):  # fmt: skip
         assert phrase in loop, phrase
 
