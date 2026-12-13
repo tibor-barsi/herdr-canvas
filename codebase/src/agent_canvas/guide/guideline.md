@@ -85,6 +85,10 @@ because the page changed, read it, merge, publish again.
    the SessionStart context and `AGENT_CANVAS_SESSION` is set for Bash. Others:
    `agent-canvas session start --agent <name>` (MCP: `session_start`) once.
 
+A PDF for review goes on the canvas as the PDF itself: `agent-canvas show
+FILE.pdf --copy ABS_PATH`, run again after each rebuild so comments anchor on
+the current text; never wrap a PDF in an HTML page.
+
 For a PDF, Markdown file or picture `show` gives `viewer_error`: null, or
 `pdf-corrupt`, `pdf-password`, `image-undecodable` or `image-too-large`.
 

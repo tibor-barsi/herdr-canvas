@@ -52,6 +52,13 @@ def test_agi_23_the_next_step_gives_the_address_unless_a_window_showed_the_page(
         assert "Tell the owner" not in text and "answers --wait" in text
 
 
+def test_agi_24_the_guide_says_how_to_show_a_pdf_for_review() -> None:
+    text = " ".join(guide_text().split())
+    assert "agent-canvas show FILE.pdf --copy ABS_PATH" in text
+    assert "run again after each rebuild" in text
+    assert "never wrap a PDF in an HTML page" in text
+
+
 def test_agi_09_the_core_is_one_file_under_the_cap() -> None:
     core = core_text()
     assert core == _read("core.md").strip()

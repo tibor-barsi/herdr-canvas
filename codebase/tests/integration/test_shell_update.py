@@ -99,6 +99,7 @@ def test_shell_05_no_window_keeps_the_open_the_window_message(
     result = look(cli, session)
     text = result.err + result.out
     assert result.code == 1 and NO_RENDERER.split(".")[0] in text
+    assert "python -m playwright install chromium-headless-shell" in text
     assert "did not answer" not in text and "older version" not in text
 
 

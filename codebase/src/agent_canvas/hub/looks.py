@@ -51,7 +51,9 @@ MAX_AUDIT_BYTES = 200_000
 NO_RENDERER = (
     "No renderer is available. Open the canvas window (`agent-canvas open`) so "
     "that it can render the page, or install a Chromium (set "
-    "AGENT_CANVAS_BROWSER to its path) for headless rendering."
+    "AGENT_CANVAS_BROWSER to its path) for headless rendering; Playwright's "
+    "own: `python -m playwright install chromium-headless-shell` in the tool's "
+    "own environment."
 )
 WINDOW_SILENT = (
     "The canvas tab is connected but did not answer the render request in "
