@@ -128,6 +128,8 @@ streams every feedback event as a JSON line, `pending` returns the queued ones.
    timeout above its own `--timeout` (`ask` defaults to 540 s).
 9. An action that carries an `event` id was already delivered as an event. Do
    not act on it a second time.
+   An answer with `is_default: true` is the Ask's `default` word for word: the
+   owner sent it with the default filled in, or typed the same.
 
 An event has `kind` (`send`, `button`, `choice`, `text`, `answer`, `custom`),
 `target`, `value`; a `send` adds `message`, `actions`, `comments` and
