@@ -119,7 +119,7 @@ def test_sec_06_csp_matches_requirement_text() -> None:
         "'unsafe-inline'; "
         "img-src http://localhost:27463/s/TOK/ http://localhost:27463/static/ "
         "data: blob:; "
-        "font-src http://localhost:27463/static/ data:; "
+        "font-src http://localhost:27463/static/ http://localhost:27463/s/TOK/ data:; "
         "media-src http://localhost:27463/s/TOK/ data: blob:; "
         "connect-src http://localhost:27463/s/TOK/ http://localhost:27463/static/ "
         "data: blob:; "

@@ -178,7 +178,7 @@ def expected_csp(port: int, token: str) -> str:
             "'wasm-unsafe-eval'",
             f"style-src {f}/static/ {f}/s/{token}/ 'unsafe-inline'",
             f"img-src {f}/s/{token}/ {f}/static/ data: blob:",
-            f"font-src {f}/static/ data:",
+            f"font-src {f}/static/ {f}/s/{token}/ data:",
             f"media-src {f}/s/{token}/ data: blob:",
             f"connect-src {f}/s/{token}/ {f}/static/ data: blob:",
             "worker-src blob:",
