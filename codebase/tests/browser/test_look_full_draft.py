@@ -8,6 +8,7 @@ build of both renderers.
 from __future__ import annotations
 
 import pytest
+
 from helpers import own_draft
 
 from .support import block
@@ -26,7 +27,8 @@ def ask_page(count: int) -> str:
         for n in range(count)
     )  # fmt: skip
     return (
-        '<!doctype html><title>t</title><link rel="stylesheet" href="/static/kit/kit.css">'
+        '<!doctype html><title>t</title>'
+        '<link rel="stylesheet" href="/static/kit/kit.css">'
         f'<body><div class="page">{asks}</div></body>'
     )
 

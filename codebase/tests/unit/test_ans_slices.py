@@ -1,4 +1,4 @@
-"""``answers --wait --no-timeout`` waits in slices and reopens a dropped wait (ANS-05)."""
+"""``answers --wait --no-timeout``: slices and a reopened dropped wait (ANS-05)."""
 
 from __future__ import annotations
 

@@ -191,7 +191,8 @@ def test_agi_14_the_example_has_draft_look_publish_and_the_answer() -> None:
     for phrase in (
         "infill.TAG.draft.html", "agent-canvas look infill --draft", '"png":',
         '"audit": {"findings"', "agent-canvas show infill --publish", '"next":',
-        "agent-canvas answers --wait --no-timeout", '"state": "answered"', "owner's next message",
+        "agent-canvas answers --wait --no-timeout", '"state": "answered"',
+        "owner's next message",
     ):  # fmt: skip
         assert phrase in loop, phrase
 

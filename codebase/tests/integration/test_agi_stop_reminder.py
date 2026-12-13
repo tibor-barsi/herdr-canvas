@@ -7,8 +7,8 @@ import json
 from pathlib import Path
 
 import pytest
-from test_ans_answers import spawn  # noqa: F401
 from test_agi_show_and_hook import ASK_PAGE, folder_of  # noqa: F401
+from test_ans_answers import spawn  # noqa: F401
 from test_cli_watch import Watching, watching  # noqa: F401
 from test_hooks import SESSION, known, stdin_for  # noqa: F401
 
