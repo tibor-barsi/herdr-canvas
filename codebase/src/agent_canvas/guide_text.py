@@ -11,6 +11,8 @@ has not drifted (CLI-13, AGI-09, AGI-12, AGI-15).
 
 from __future__ import annotations
 
+import re
+from collections.abc import Sequence
 from importlib import resources
 
 SKILL_NAME = "agent-canvas"
@@ -79,6 +81,71 @@ need in full with `agent-canvas guide blocks NAME...`.
 
 This text comes from the installed tool, so it is always current.
 """
+
+
+def _block_sections() -> tuple[str, dict[str, str]]:
+    """Return the preamble of ``blocks.md`` and its sections by name."""
+    preamble, *sections = re.split(r"^(?=## )", _read("blocks.md"), flags=re.M)
+    named = {}
+    for section in sections:
+        heading = section.split("\n", 1)[0]
+        named[re.sub(r"^## |`", "", heading).replace("Design kit", "kit")] = section
+    return preamble.strip(), named
+
+
+def blocks_index_text() -> str:
+    """
+    Return the block reference without the sections: preamble and an index.
+
+    Returns
+    -------
+    str
+        Markdown ending with one newline: the preamble, one line per element
+        (name and one-sentence summary) and how to get the details.
+    """
+    preamble, sections = _block_sections()
+    lines = []
+    for name, section in sections.items():
+        summary = section.split("\n\n", 1)[1].split("\n\n", 1)[0]
+        lines.append(f"- `{name}`: {' '.join(summary.split())}")
+    how = (
+        "Details of an element: `agent-canvas guide blocks NAME [NAME...]` "
+        "(`ask` or `canvas-ask`; `kit` for the design kit); everything: "
+        "`agent-canvas guide blocks --all`."
+    )
+    return "\n\n".join([preamble, "## Elements", "\n".join(lines), how]) + "\n"
+
+
+def blocks_sections_text(names: Sequence[str]) -> str:
+    """
+    Return the preamble and the named sections of the block reference.
+
+    Parameters
+    ----------
+    names : Sequence[str]
+        Element names; ``ask`` and ``canvas-ask`` both match, ``kit`` is the
+        design kit.
+
+    Returns
+    -------
+    str
+        Markdown ending with one newline.
+
+    Raises
+    ------
+    ValueError
+        When a name matches no section; the message lists the valid names.
+    """
+    preamble, sections = _block_sections()
+    chosen = []
+    for name in names:
+        key = name if name in sections else f"canvas-{name}"
+        if key not in sections:
+            valid = ", ".join(n.removeprefix("canvas-") for n in sections)
+            raise ValueError(f"Unknown block {name!r}. Valid names: {valid}.")
+        if sections[key] not in chosen:
+            chosen.append(sections[key])
+    return "\n\n".join([preamble, *(s.strip() for s in chosen)]) + "\n"
 
 
 def skill_text() -> str:

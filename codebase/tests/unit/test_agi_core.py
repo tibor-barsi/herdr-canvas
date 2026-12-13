@@ -95,13 +95,64 @@ def test_agi_16_the_plugin_config_sets_the_variable() -> None:
 def test_agi_12_guide_blocks_prints_the_block_reference(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    assert main(["guide", "blocks"]) == 0
+    assert main(["guide", "blocks", "--all"]) == 0
     text = capsys.readouterr().out
     assert text == blocks_text()
     assert text.startswith("# Blocks")
     for tag in ("canvas-ask", "canvas-choices", "canvas-plot", "canvas-model"):
         assert f"## `{tag}`" in text, tag
     assert "Kit classes:" in text
+
+
+def blocks_output(capsys: pytest.CaptureFixture[str], *args: str) -> tuple[int, str]:
+    code = main(["guide", "blocks", *args])
+    return code, capsys.readouterr().out
+
+
+def test_agi_17_guide_blocks_prints_the_preamble_and_an_index(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    code, text = blocks_output(capsys)
+    full = blocks_text()
+    assert code == 0 and len(text) < len(full) / 3
+    assert text.startswith(full.split("\n## ", 1)[0].strip())
+    assert "## `canvas-" not in text
+    lines = [line for line in text.splitlines() if line.startswith("- `")]
+    names = re.findall(r"^## `?(canvas-[a-z]+|Design kit)`?$", full, re.M)
+    assert len(lines) == len(names) == 23
+    for line in lines:  # name, then a summary sentence
+        assert re.fullmatch(r"- `[a-z-]+`: [A-Z][^\n]+\.", line), line
+    assert "- `canvas-ask`: One question" in text and "- `kit`: " in text
+    assert "`agent-canvas guide blocks NAME [NAME...]`" in text.splitlines()[-1]
+
+
+def test_agi_17_guide_blocks_with_names_prints_the_preamble_and_those_sections(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    code, text = blocks_output(capsys, "ask", "kit")
+    assert code == 0
+    assert text.startswith("# Blocks")
+    assert text.count("\n## ") == 2
+    assert "## `canvas-ask`" in text and "## Design kit" in text
+    assert "## `canvas-plot`" not in text and "Kit classes:" in text
+    again = blocks_output(capsys, "canvas-ask", "ask")
+    assert again[1].count("## `canvas-ask`") == 1
+
+
+def test_agi_17_an_unknown_block_name_is_a_usage_error_listing_the_valid_ones(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["guide", "blocks", "ask", "nope"]) == 2
+    captured = capsys.readouterr()
+    out = captured.out + captured.err
+    assert "usage" in out and "'nope'" in out
+    assert "ask, decision" in out and "kit" in out
+
+
+def test_agi_17_all_and_names_do_not_combine(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["guide", "blocks", "--all", "ask"]) == 2
 
 
 def test_agi_12_guide_without_a_topic_is_the_guide_without_the_blocks(

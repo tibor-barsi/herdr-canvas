@@ -104,7 +104,7 @@ before you tell the owner the page is ready; `info` items are judgement calls.
 `new_page`) writes `NAME.TAG.draft.html`; replace its `(replace)` placeholders;
 `new --list` describes the templates. The kit stylesheet `/static/kit/kit.css`
 and its classes (`.page`, `.cards`, `.panels`, `.badge`, ...) are in
-`agent-canvas guide blocks`.
+`agent-canvas guide blocks kit`.
 
 ## Getting feedback: ask, answers, watch or pending
 

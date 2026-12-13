@@ -65,7 +65,7 @@ def test_cli_13_guide_covers_agents_with_and_without_monitor(
 def test_cli_13_guide_blocks_prints_the_block_reference_agi_12(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    assert main(["guide", "blocks"]) == 0
+    assert main(["guide", "blocks", "--all"]) == 0
     text = capsys.readouterr().out
     for tag in ("canvas-choices", "canvas-plot", "canvas-model"):
         assert f"<{tag}" in text

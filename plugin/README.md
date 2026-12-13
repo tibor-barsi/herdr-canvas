@@ -64,7 +64,8 @@ If a write is refused, Claude is told to ask you to add this rule.
 - The `agent-canvas` skill: a short pointer to `agent-canvas guide` (when to use
   the canvas, a worked example, which card for which need, how to wait for
   feedback), read from the installed tool so it is never stale. The block
-  reference is `agent-canvas guide blocks`.
+  elements are listed by `agent-canvas guide blocks` and shown in full by
+  `agent-canvas guide blocks NAME...`.
 - Hooks: SessionStart (session id into the Bash environment, and the session id
   and a short core of the guide into the context, also after compaction),
   UserPromptSubmit (queued feedback with screenshot paths, and a line when

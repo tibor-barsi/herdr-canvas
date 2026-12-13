@@ -8,4 +8,4 @@ Loop: write `NAME.TAG.draft.html` (TAG: `agent-canvas session path`) in the fold
 
 No answer buttons, text fields or `canvas-choices` with submit; ask only about what the page shows.
 
-Guide: `agent-canvas guide`; blocks: `agent-canvas guide blocks`.
+Guide: `agent-canvas guide`; elements: `agent-canvas guide blocks` (index), `agent-canvas guide blocks NAME...` (in full).

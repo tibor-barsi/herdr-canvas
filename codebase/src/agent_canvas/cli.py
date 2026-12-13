@@ -318,8 +318,11 @@ def build_parser() -> argparse.ArgumentParser:
         "topic",
         nargs="?",
         choices=["blocks"],
-        help="blocks: the block reference",
+        help="blocks: the page elements (an index; the elements named in NAME in "
+        "full)",
     )
+    guide.add_argument("names", nargs="*", metavar="NAME", help="elements of blocks")
+    guide.add_argument("--all", action="store_true", help="blocks: every element")
     guide.set_defaults(handler=_cmd_guide)
     mcp = commands.add_parser("mcp", help="run the MCP server on stdio")
     mcp.set_defaults(handler=_cmd_mcp)
@@ -923,10 +926,29 @@ def _cmd_uninstall_tunnel(arguments: argparse.Namespace) -> int:
 
 def _cmd_guide(arguments: argparse.Namespace) -> int:
     """Print the guideline (the plugin skill body, CLI-13) or the block reference."""
-    from agent_canvas.guide_text import blocks_text, guide_text
+    from agent_canvas.guide_text import (
+        blocks_index_text,
+        blocks_sections_text,
+        blocks_text,
+        guide_text,
+    )
 
-    topics = {"blocks": blocks_text}
-    sys.stdout.write(topics.get(arguments.topic, guide_text)())
+    if arguments.topic is None and (arguments.names or arguments.all):
+        raise CliError("usage", "NAME and --all belong to `guide blocks`.")
+    if arguments.all and arguments.names:
+        raise CliError("usage", "--all does not combine with names.")
+    if arguments.topic is None:
+        text = guide_text()
+    elif arguments.all:
+        text = blocks_text()
+    elif arguments.names:
+        try:
+            text = blocks_sections_text(arguments.names)
+        except ValueError as error:
+            raise CliError("usage", str(error)) from error
+    else:
+        text = blocks_index_text()
+    sys.stdout.write(text)
     sys.stdout.flush()
     return 0
 
