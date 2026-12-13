@@ -583,16 +583,25 @@ def _cmd_show(arguments: argparse.Namespace) -> int:
     )
 
 
+def _page_file(name: str | None) -> str | None:
+    """Add ``.html`` to a bare page name, as ``show`` and ``look`` take it."""
+    return f"{name}.html" if name and not Path(name).suffix else name
+
+
 def _cmd_page_kind(arguments: argparse.Namespace) -> int:
     """Set a page's kind (LIFE-01)."""
-    body = {"action": "kind", "name": arguments.name, "kind": arguments.kind}
+    body = {
+        "action": "kind",
+        "name": _page_file(arguments.name),
+        "kind": arguments.kind,
+    }
     path = f"/api/sessions/{_session_id(arguments)}/pages"
     return emit_result(_client().request("POST", path, body))
 
 
 def _cmd_page_change(arguments: argparse.Namespace) -> int:
     """Archive, close, restore, extend, pin or unpin a page (LIFE-04, 05, 15)."""
-    body = {"action": arguments.page_action, "name": arguments.name}
+    body = {"action": arguments.page_action, "name": _page_file(arguments.name)}
     path = f"/api/sessions/{_session_id(arguments)}/pages"
     return emit_result(_client().request("POST", path, body))
 
@@ -676,6 +685,7 @@ def _cmd_answers(arguments: argparse.Namespace) -> int:
     from urllib.parse import urlencode
 
     session_id = _session_id(arguments)
+    arguments.page = _page_file(arguments.page)
     if arguments.no_timeout and arguments.timeout is not None:
         raise CliError("usage", "--no-timeout does not combine with --timeout.")
     if arguments.wait is None:
@@ -714,7 +724,7 @@ def _cmd_comment_list(arguments: argparse.Namespace) -> int:
 
     session_id = _session_id(arguments)
     query = {
-        k: v for k, v in (("page", arguments.page), ("all", "1" * arguments.all)) if v
+        k: v for k, v in (("page", _page_file(arguments.page)), ("all", "1" * arguments.all)) if v
     }
     path = f"/api/sessions/{session_id}/comments"
     if query:
@@ -725,7 +735,7 @@ def _cmd_comment_list(arguments: argparse.Namespace) -> int:
 def _cmd_comment_reply(arguments: argparse.Namespace) -> int:
     """Answer a comment, optionally marking it done (RPL-02)."""
     body = {
-        "page": arguments.page,
+        "page": _page_file(arguments.page),
         "n": arguments.n,
         "text": arguments.text,
         "done": arguments.done,
@@ -737,7 +747,7 @@ def _cmd_comment_reply(arguments: argparse.Namespace) -> int:
 
 def _cmd_comment_done(arguments: argparse.Namespace) -> int:
     """Mark comments done (RPL-02)."""
-    body = {"page": arguments.page, "n": arguments.n}
+    body = {"page": _page_file(arguments.page), "n": arguments.n}
     path = f"/api/sessions/{_session_id(arguments)}/comments/done"
     return emit_result(_client().request("POST", path, body))
 

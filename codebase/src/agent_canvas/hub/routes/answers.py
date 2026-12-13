@@ -337,7 +337,10 @@ async def list_answers(request: Request, svc: Services) -> Response:
     if session is None:
         return failure(RegistryError("no-session", "Unknown session."))
     params = request.query_params
-    items = svc.answers.listing(
-        session.session_id, params.get("page"), params.get("open") == "1"
-    )
+    try:
+        items = svc.answers.listing(
+            session.session_id, params.get("page"), params.get("open") == "1"
+        )
+    except AnswerError as error:
+        return _refused(error)
     return JSONResponse({"session": session.session_id, "items": items})

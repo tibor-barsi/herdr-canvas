@@ -413,10 +413,11 @@ def create_server() -> MCPServer:
         def work() -> dict[str, Any]:
             sid = _session(session)
             client = _client()
+            name = f"{page}.html" if page and not Path(page).suffix else page
             if not wait:
                 if timeout_s is not None:
                     raise CliError("usage", "timeout_s needs wait.")
-                query = {"page": page, "open": "1" if open else None}
+                query = {"page": name, "open": "1" if open else None}
                 tail = urlencode({k: v for k, v in query.items() if v})
                 path = f"/api/sessions/{sid}/answers" + (f"?{tail}" if tail else "")
                 return client.request("GET", path)
@@ -425,7 +426,7 @@ def create_server() -> MCPServer:
             seconds, note = _clamp(
                 DEFAULT_TIMEOUT_S if timeout_s is None else timeout_s
             )
-            result, _ = wait_answers(client, sid, ids or [], page, seconds)
+            result, _ = wait_answers(client, sid, ids or [], name, seconds)
             return _with_note(result, note)
 
         return await _run(work)

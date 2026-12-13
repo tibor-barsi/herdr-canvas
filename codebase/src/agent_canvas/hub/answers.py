@@ -449,7 +449,10 @@ class AnswerStore:
         """
         rows = self._rows(session_id, page)
         if not ids:
-            return [(r["page"], r["id"]) for r in rows if r["waits"]]
+            waiting = [(r["page"], r["id"]) for r in rows if r["waits"]]
+            if not waiting:
+                raise AnswerError("Nothing waits: no open Ask or Do to wait for.")
+            return waiting
         found: list[tuple[str, str]] = []
         for wanted in ids:
             matches = [(r["page"], r["id"]) for r in rows if r["id"] == wanted]
@@ -522,7 +525,10 @@ class AnswerStore:
 
     def _rows(self, session_id: str, page: str | None) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
-        for name in self._pages_of(session_id):
+        shown = self._pages_of(session_id)
+        if page is not None and page not in shown:
+            raise AnswerError(f"No page {page!r} is shown in this session.", 404)
+        for name in shown:
             found = self.scan_of(session_id, name) if page in (None, name) else None
             if found is None:
                 continue
