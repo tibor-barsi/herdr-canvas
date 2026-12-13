@@ -434,6 +434,7 @@ class AnswerStore:
 
         Nothing is consumed: the answer events stay queued (ANS-03).
         """
+        self._require_shown(session_id, page)
         rows = self._rows(session_id, page)
         if open_only:
             rows = [r for r in rows if r["state"] == OPEN and r["kind"] in NEED_KINDS]
@@ -447,6 +448,7 @@ class AnswerStore:
 
         With no ids: every item that waits now. A named id must exist.
         """
+        self._require_shown(session_id, page)
         rows = self._rows(session_id, page)
         if not ids:
             waiting = [(r["page"], r["id"]) for r in rows if r["waits"]]
@@ -523,12 +525,13 @@ class AnswerStore:
 
     # ---- internals ---------------------------------------------------------
 
+    def _require_shown(self, session_id: str, page: str | None) -> None:
+        if page is not None and page not in self._pages_of(session_id):
+            raise AnswerError(f"No page {page!r} is shown in this session.", 404)
+
     def _rows(self, session_id: str, page: str | None) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
-        shown = self._pages_of(session_id)
-        if page is not None and page not in shown:
-            raise AnswerError(f"No page {page!r} is shown in this session.", 404)
-        for name in shown:
+        for name in self._pages_of(session_id):
             found = self.scan_of(session_id, name) if page in (None, name) else None
             if found is None:
                 continue

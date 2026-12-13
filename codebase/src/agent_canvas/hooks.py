@@ -405,7 +405,8 @@ def _item_line(event: dict[str, Any]) -> str:
         parts.append(f"other: {_one_line(value['other'])}")
     if value.get("note"):
         parts.append(f"note: {_one_line(value['note'])[:NOTE_CHARS]}")
-    return head + " · ".join(parts) + (" [the default]" if value.get("is_default") else "")
+    mark = " [the default]" if value.get("is_default") else ""
+    return head + " · ".join(parts) + mark
 
 
 def _one_line(text: Any) -> str:

@@ -1,4 +1,4 @@
-"""A bare page name, a missing page and a wait with nothing to wait for (ANS-04, ANS-05)."""
+"""Bare page names, a missing page, a wait with nothing to wait for (ANS-04/05)."""
 
 from __future__ import annotations
 

@@ -601,7 +601,8 @@ def _cmd_page_kind(arguments: argparse.Namespace) -> int:
 
 def _cmd_page_change(arguments: argparse.Namespace) -> int:
     """Archive, close, restore, extend, pin or unpin a page (LIFE-04, 05, 15)."""
-    body = {"action": arguments.page_action, "name": _page_file(arguments.name)}
+    name = _page_file(arguments.name)
+    body = {"action": arguments.page_action, "name": name}
     path = f"/api/sessions/{_session_id(arguments)}/pages"
     return emit_result(_client().request("POST", path, body))
 
@@ -723,9 +724,8 @@ def _cmd_comment_list(arguments: argparse.Namespace) -> int:
     from urllib.parse import urlencode
 
     session_id = _session_id(arguments)
-    query = {
-        k: v for k, v in (("page", _page_file(arguments.page)), ("all", "1" * arguments.all)) if v
-    }
+    page = _page_file(arguments.page)
+    query = {k: v for k, v in (("page", page), ("all", "1" * arguments.all)) if v}
     path = f"/api/sessions/{session_id}/comments"
     if query:
         path += "?" + urlencode(query)

@@ -270,11 +270,23 @@ def test_arc_02_each_declared_route_publishes_exactly_its_declaration(hub_app) -
     called.add("ask_socket")
 
     calls.clear()
+    waits = (
+        '<canvas-ask data-canvas-id="qa"><script type="application/json">'
+        '{"question": "Q?", "options": ["x"]}</script></canvas-ask>'
+    )
+    pool_a = app.state.services.registry.pool_of("a")
+    (Path(app.state.hub.session_of(pool_a).folder) / "waits.html").write_text(waits)
+    project = str(tmp_path / "project")
+    shown = client.post(
+        "/api/sessions/a/show", json={"project": project, "name": "waits"}
+    )
+    assert shown.status_code == 200, shown.text
+    calls.clear()
     with client.websocket_connect(
         "/api/sessions/a/answers/wait", headers=origin
     ) as waiting:
-        waiting.send_json({"ids": [], "page": None, "timeout": 5})
-        assert waiting.receive_json()["status"] == "answered"  # nothing waits
+        waiting.send_json({"ids": [], "page": None, "timeout": 0.3})
+        assert waiting.receive_json()["status"] == "timeout"  # qa stays open
     assert calls == list(declared["answers_wait_socket"].views)
     called.add("answers_wait_socket")
 
