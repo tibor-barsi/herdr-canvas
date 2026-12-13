@@ -61,16 +61,18 @@ If a write is refused, Claude is told to ask you to add this rule.
 ## What Claude gets
 
 - Tools: `session_start`, `session_path`, `session_set_title`, `session_end`, `show`, `page`, `new_page`, `look`, `ask`, `result`, `wait_for_feedback`, `pending`, `comments`, `answers`, `reply_to_comment`, `comment_reply`, `comment_done`, `cleanup`.
-- The `agent-canvas` skill (the same text as `agent-canvas guide`): when to use
-  the canvas, a worked example, which card for which need, how to listen for
-  your feedback with Monitor. The block reference is `agent-canvas guide blocks`.
+- The `agent-canvas` skill: a short pointer to `agent-canvas guide` (when to use
+  the canvas, a worked example, which card for which need, how to wait for
+  feedback), read from the installed tool so it is never stale. The block
+  reference is `agent-canvas guide blocks`.
 - Hooks: SessionStart (session id into the Bash environment, and the session id
   and a short core of the guide into the context, also after compaction),
   UserPromptSubmit (queued feedback with screenshot paths, and a line when
   questions or to-dos are still waiting), Stop (a reminder while questions wait
   and nothing listens), SessionEnd.
 
-The skill file is generated; edit `codebase/src/agent_canvas/guide/` and run
-`uv run python scripts/build_plugin.py` in `codebase/`.
+The skill file is generated; edit `codebase/src/agent_canvas/guide_text.py` and run
+`uv run python scripts/build_plugin.py` in `codebase/`. The guide itself is in
+`codebase/src/agent_canvas/guide/`.
 
 Using opencode instead of Claude Code: see `docs/opencode.md`.

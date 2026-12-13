@@ -140,7 +140,8 @@ def test_plg_03_rules_are_in_order_and_cards_come_first_agi_02_agi_13() -> None:
 def test_plg_03_skill_equals_the_generated_text() -> None:
     skill = (PLUGIN_DIR / "skills" / "agent-canvas" / "SKILL.md").read_text()
     assert skill == skill_text()
-    assert flat(item(1)) in flat(skill)
+    assert flat(item(1)) in flat(guide_text())
+    assert "agent-canvas guide" in skill
 
 
 def test_plg_03_no_draw_mode_is_left() -> None:

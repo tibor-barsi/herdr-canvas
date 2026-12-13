@@ -25,8 +25,8 @@ file names are still `agent_canvas` / `agent-canvas`.
   `look` (shell and headless host page `static/render.html`); drafts are
   `NAME.draft.html` (`drafts.py`), looks go to `history/looks/`
   (`hub/looks.py`, `hub/headless.py`)
-- `plugin/` Claude Code plugin (its `SKILL.md` is generated: edit
-  `src/agent_canvas/guide/guideline.md` or `blocks.md`, then
+- `plugin/` Claude Code plugin (its `SKILL.md` is generated, a short pointer to
+  `agent-canvas guide`: edit the text in `guide_text.py`, then
   `uv run python scripts/build_plugin.py`); `docs/` install and opencode notes
 
 ## Commands (run in `codebase/`, uv only)

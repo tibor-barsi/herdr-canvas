@@ -75,7 +75,6 @@ def test_pool_10_guide_skill_cli_and_mcp_never_mention_project_pages() -> None:
     # Positive controls: each source was read, and the guide names `page list`.
     assert all(len(text) > 500 for text in sources.values()), sources.keys()
     assert "page list" in flat(sources["guide"])
-    assert "page list" in flat(sources["skill"])
     assert "--archived" in sources["cli help"]
     assert "session_path" in sources["mcp"]
     for name, text in sources.items():

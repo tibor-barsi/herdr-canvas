@@ -3,8 +3,10 @@
 The text is ``guide/core.md`` (the always-on core, also given by the SessionStart
 hook and the MCP server instructions) followed by ``guide/guideline.md``; the
 block reference ``guide/blocks.md`` is printed by ``agent-canvas guide blocks``.
-``scripts/build_plugin.py`` wraps the guide in the skill front matter, and a test
-checks that the generated skill has not drifted (CLI-13, AGI-09, AGI-12).
+``scripts/build_plugin.py`` writes the skill: the front matter and a short pointer
+to ``agent-canvas guide``, because Claude Code keeps its own copy of the plugin
+and a copy of the guide would go stale. A test checks that the generated skill
+has not drifted (CLI-13, AGI-09, AGI-12, AGI-15).
 """
 
 from __future__ import annotations
@@ -66,6 +68,19 @@ def blocks_text() -> str:
     return _read("blocks.md").strip() + "\n"
 
 
+SKILL_POINTER = """\
+The short rules are already in the session-start context. Before you build or
+change a page, run `agent-canvas guide` and follow it: the loop from draft to
+published page, which card fits which need, how to wait for answers and how to
+handle comments.
+
+The page elements are listed by `agent-canvas guide blocks`; show the ones you
+need in full with `agent-canvas guide blocks NAME...`.
+
+This text comes from the installed tool, so it is always current.
+"""
+
+
 def skill_text() -> str:
     """
     Return the content of ``plugin/skills/agent-canvas/SKILL.md``.
@@ -73,7 +88,8 @@ def skill_text() -> str:
     Returns
     -------
     str
-        The skill front matter followed by :func:`guide_text`.
+        The skill front matter followed by a short pointer to
+        ``agent-canvas guide`` (not the guide itself, AGI-15).
     """
     front = f"---\nname: {SKILL_NAME}\ndescription: {SKILL_DESCRIPTION}\n---\n\n"
-    return front + guide_text()
+    return front + SKILL_POINTER

@@ -41,8 +41,13 @@ def skill_body() -> str:
 # ---- CLI-13 -------------------------------------------------------------
 
 
-def test_cli_13_guide_equals_the_skill_body(capsys: pytest.CaptureFixture[str]) -> None:
-    assert guide_output(capsys) == skill_body()
+def test_cli_13_guide_prints_the_guide_and_the_skill_points_to_it(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from agent_canvas.guide_text import guide_text
+
+    assert guide_output(capsys) == guide_text()
+    assert "`agent-canvas guide`" in skill_body()
 
 
 def test_cli_13_skill_front_matter_names_the_skill() -> None:

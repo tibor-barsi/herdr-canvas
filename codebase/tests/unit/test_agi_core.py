@@ -22,7 +22,7 @@ pytestmark = pytest.mark.unit
 SKILL = PLUGIN_DIR / "skills" / "agent-canvas" / "SKILL.md"
 CORE_CAP = 1300
 MCP_CAP = 4096
-SKILL_WORD_CAP = 1700
+SKILL_WORD_CAP = 150
 
 
 def skill_body() -> str:
@@ -51,9 +51,8 @@ def test_agi_09_the_core_names_cards_loop_and_where_answers_come_from() -> None:
         assert phrase in core, phrase
 
 
-def test_agi_09_the_guide_and_the_skill_start_with_the_core() -> None:
+def test_agi_09_the_guide_starts_with_the_core() -> None:
     assert guide_text().startswith(core_text() + "\n\n")
-    assert skill_body().startswith(core_text() + "\n\n")
 
 
 def test_agi_11_the_mcp_instructions_carry_the_core_under_the_cap() -> None:
@@ -80,26 +79,35 @@ def test_agi_12_guide_blocks_prints_the_block_reference(
     assert "Kit classes:" in text
 
 
-def test_agi_12_guide_without_a_topic_is_the_skill_body_without_the_blocks(
+def test_agi_12_guide_without_a_topic_is_the_guide_without_the_blocks(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     assert main(["guide"]) == 0
     text = capsys.readouterr().out
-    assert text == skill_body()
+    assert text == guide_text()
     assert "## `canvas-" not in text
     assert "`agent-canvas guide blocks`" in text
 
 
-def test_agi_13_the_skill_is_core_loop_cards_reference_in_that_order() -> None:
-    body = skill_body()
+def test_agi_13_the_guide_is_core_loop_cards_reference_in_that_order() -> None:
+    body = guide_text()
     headings = re.findall(r"^## (.+)$", body, re.M)
     assert headings[:2] == ["The loop, worked through", "Which card for which need"]
     assert len(headings) > 2  # the reference follows
 
 
-def test_agi_13_the_skill_stays_under_the_word_cap() -> None:
-    words = len(SKILL.read_text().split())
+def test_agi_15_the_skill_is_a_short_pointer_to_the_guide_commands() -> None:
+    words = len(skill_body().split())
     assert words <= SKILL_WORD_CAP, words
+    body = " ".join(skill_body().split())
+    for phrase in (
+        "session-start context", "run `agent-canvas guide`",
+        "`agent-canvas guide blocks`", "`agent-canvas guide blocks NAME...`",
+        "installed tool", "always current",
+    ):  # fmt: skip
+        assert phrase in body, phrase
+    assert core_text() not in skill_body()
+    assert "## The loop" not in body
 
 
 def test_agi_14_the_example_has_draft_look_publish_and_the_answer() -> None:

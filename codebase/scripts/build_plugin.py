@@ -2,10 +2,10 @@
 
 Usage: ``uv run python scripts/build_plugin.py`` (from ``codebase/``).
 
-The skill body is exactly what ``agent-canvas guide`` prints, so the plugin and
-the command cannot drift apart. A test compares the committed file with the
-generated text; rerun this script after editing ``guide/guideline.md`` or
-``guide/blocks.md``.
+The skill body is a short pointer to ``agent-canvas guide`` (the installed tool
+holds the current text; Claude Code's copy of the plugin goes stale). A test
+compares the committed file with the generated text; rerun this script after
+editing ``SKILL_POINTER`` or the description in ``guide_text.py``.
 """
 
 from __future__ import annotations
