@@ -45,11 +45,23 @@ def test_agi_23_the_next_step_gives_the_address_unless_a_window_showed_the_page(
     shown = _next_step("infill.html", page, None, True, "http://x/y")
     assert shown.startswith('Tell the owner the page "Infill" is on the canvas.')
     assert "http://x/y" not in shown
-    for state in (False, "pending"):
-        text = _next_step("infill.html", page, None, state, "http://x/y")
-        assert text.startswith('No window showed the page "Infill"')
-        assert "Give the owner this address: http://x/y" in text
-        assert "Tell the owner" not in text and "answers --wait" in text
+    text = _next_step("infill.html", page, None, False, "http://x/y")
+    assert text.startswith('No window showed the page "Infill"')
+    assert "Give the owner this address: http://x/y" in text
+    assert "cannot be given at that address" in text and "canvas window" in text
+    assert "Tell the owner" not in text and "answers --wait" in text
+
+
+def test_agi_23_a_connected_window_that_has_not_shown_the_page_gets_no_address(
+    tmp_path: Path,
+) -> None:
+    page = tmp_path / "infill.html"
+    page.write_text("<title>Infill</title>")
+    text = _next_step("infill.html", page, None, "pending", "http://x/y")
+    assert "http://x/y" not in text and "Give the owner" not in text
+    assert "has not shown the page" in text and "session's card" in text
+    assert 'Tell the owner the page title "Infill"' in text
+    assert "answers --wait" in text
 
 
 def test_agi_24_the_guide_says_how_to_show_a_pdf_for_review() -> None:
