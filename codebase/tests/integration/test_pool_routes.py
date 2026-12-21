@@ -370,7 +370,7 @@ def test_pool_beside_mode_refuses_publish(cli, hub, repo, tmp_path) -> None:  # 
     assert shown.code == 0, shown.err  # positive control: plain show still works
 
 
-def test_pool_q4_the_pool_tab_lands_under_not_in_herdr(cli, hub, repo) -> None:  # noqa: ANN001
+def test_pool_q4_the_pool_tab_is_in_the_hub_list_of_tabs_outside_herdr(cli, hub, repo) -> None:  # noqa: ANN001
     assert publish(cli, "A", repo, "<p>a1</p>").code == 0
     pool_id = pool_of(hub, "A")
     herdr = hub.app.state.services.herdr_app

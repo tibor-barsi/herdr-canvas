@@ -118,7 +118,9 @@ const HerdrView = (() => {
       return m && m.state !== 'online' ? m : null;
     };
     const inGroup = (space, name) => !grouped() || (space.machine ?? null) === name;
-    const othersOf = (name) => (name ? machineNamed(name)?.other || [] : herdr.other).filter((id) => sessions.has(id));
+    // A project's pool (id `project-...`) is no card of its own: its pages show on the session cards.
+    const othersOf = (name) => (name ? machineNamed(name)?.other || [] : herdr.other)
+      .filter((id) => sessions.has(id) && !id.toLowerCase().startsWith('project-'));
     const others = () => othersOf(sel.otherMachine);
     // The sidebar's rows in order: spaces of a group, then its "Not in Herdr" row.
     const rowList = () => groupNames().flatMap((name) => [

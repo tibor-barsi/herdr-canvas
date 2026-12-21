@@ -160,3 +160,37 @@ def test_hvm_07_a_click_on_the_heading_folds_its_group(demo) -> None:  # noqa: A
     ]
     demo.click(".hv-mhead[data-machine='devbox']")
     assert "sim" in demo.evaluate(TEXTS, ".hv-row .hv-name")
+
+
+def test_hvm_07_a_project_pool_is_never_listed_under_not_in_herdr(demo) -> None:  # noqa: ANN001
+    """The pool's own tab (`project-...`) is no card: not in the row, its count, the cards or close-all."""
+    demo.evaluate("() => window.view.destroy()")
+    demo.goto(DEMO)
+    demo.evaluate(
+        """() => {
+          window.sent = [];
+          window.view = HerdrView.mount(document.getElementById('root'), { onCloseCards: (ids) => window.sent.push(ids) });
+        }"""
+    )
+    demo.evaluate(
+        """() => {
+          const pool = (id, machine) => ({ id, title: 'Project pages', state: 'active', pages: ['a.html', 'b.html', 'c.html'], active_page: 'a.html', machine, project: 'p', agent: null });
+          SESSIONS.push(pool('project-aaaa', null), pool('project-bbbb', 'devbox'));
+          HERDR.other.push('project-aaaa');
+          HERDR.spaces.push({ id: 'devbox/sp1', machine: 'devbox', name: 'sim', color: '#5b8def', active: false,
+            tabs: [{ id: 'devbox/tb1', name: 'run', active: true, panes: [pane('rt1', 'Claude Code', 'working', 's-remote', true)] }] });
+          HERDR.spaces.forEach((s) => { s.machine = s.machine ?? null; });
+          SESSIONS.push({ id: 's-remote', title: 'Sim', state: 'active', pages: ['run.html'], active_page: 'run.html', machine: 'devbox', project: 'p', agent: 'claude-code' });
+          SESSIONS.push({ id: 's-rx', title: 'Remote extra', state: 'active', pages: ['x.html'], active_page: 'x.html', machine: 'devbox', project: 'p', agent: 'claude-code' });
+          HERDR.machines = [{ name: 'devbox', state: 'online', detail: null, other: ['project-bbbb', 's-rx'] }];
+          window.view.update(HERDR, SESSIONS);
+        }"""
+    )
+    assert demo.locator('.hv-row[title="Not in Herdr"]').count() == 2
+    assert demo.evaluate(TEXTS, '.hv-row[title="Not in Herdr"] .hv-cnt') == ["2", "1"]
+    assert "Project pages" not in demo.evaluate("() => document.body.textContent")
+    demo.locator('.hv-row[title="Not in Herdr"] .hv-x').first.click()
+    demo.locator('.hv-row[title="Not in Herdr"] .hv-x').last.click()
+    assert demo.evaluate("() => window.sent") == [["s-x1", "s-x2"], ["s-rx"]]
+    demo.evaluate("() => { HERDR.machines[0].other = ['project-bbbb']; window.view.update(HERDR, SESSIONS); }")
+    assert demo.locator('.hv-row[title="Not in Herdr"]').count() == 1

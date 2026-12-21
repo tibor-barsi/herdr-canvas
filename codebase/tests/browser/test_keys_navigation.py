@@ -206,15 +206,14 @@ def test_keys_04_spaces_include_not_in_herdr_and_wrap(world) -> None:  # noqa: A
         assert world.page.evaluate(ROW) == row, key
     assert ("space", "sp2") in world.sent
     world.press("Control+Alt+3")
-    # The tabs of that entry: its session and the pools of the six projects, each
-    # holding a page (A-1144).
+    # The tabs of that entry: its session only; the pools of the projects are not listed (A-1144).
     pills = world.page.evaluate(
         "() => [...document.querySelectorAll('.hv-pill')].map((p) => p.dataset.session)"
     )
-    assert world.ids["f"] in pills and len(pills) == 7
+    assert world.ids["f"] in pills and len(pills) == 1
     assert world.page.evaluate(FOCUSED) == pills[0]
     world.press("Alt+]")
-    assert world.page.evaluate(FOCUSED) == pills[1]
+    assert world.page.evaluate(FOCUSED) == pills[0]
 
 
 def test_keys_05_navigation_does_not_echo_back_to_herdr(world) -> None:  # noqa: ANN001
