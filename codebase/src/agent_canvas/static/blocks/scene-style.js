@@ -127,6 +127,30 @@ const CSS = `
 .part-bar { grid-column: 1 / -1; height: 2px; background: transparent; }
 .part-bar > div { height: 100%; width: 0; background: var(--ac-accent); }
 .part-row[data-status="ready"] .part-bar, .part-row[data-status="pending"] .part-bar { display: none; }
+
+/* labels (SCN-13) */
+.scene-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.scene-labels[hidden], .scene-label[hidden] { display: none; }
+.scene-labels svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scene-labels line { stroke: var(--ac-fg); stroke-width: 1.5; }
+.scene-labels circle { fill: var(--ac-fg); }
+.scene-label {
+  position: absolute; left: 0; top: 0; padding: 3px 8px; font-size: 13px; line-height: 18px;
+  white-space: nowrap; color: var(--ac-fg); background: var(--ac-surface);
+  border: 1px solid var(--ac-border); border-radius: 7px;
+}
+/* muted text keeps its contrast, the lead line and the dot fade */
+.scene-labels line.behind, .scene-labels circle.behind { opacity: .4; }
+.scene-label.behind { color: var(--ac-muted); border-style: dashed; }
+
+/* prepared views (SCN-12) */
+.view-tabs { display: none; }
+.scene.full .view-tabs {
+  position: absolute; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px; padding: 6px;
+  width: max-content; max-height: 30%; overflow-y: auto; background: var(--ac-surface);
+  border: 1px solid var(--ac-border); border-radius: 10px; box-shadow: 0 2px 10px rgb(0 0 0 / .18);
+}
+.scene.full .view-tabs[hidden] { display: none; }
 `;
 
 export const sceneSheet = new CSSStyleSheet();
