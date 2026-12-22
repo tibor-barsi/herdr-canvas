@@ -165,21 +165,18 @@ with `asm.json` in the page folder:
 `{"units": "mm", "up": "z", "parts": [{"src": "base.stl", "group": "frame"}, {"src": "cooler.stl", "colour": "#e15759", "opacity": 0.6, "visible": false}, {"src": "asm.step", "split": true}]}`
 
 Several parts in one view. Config: `parts` (or `src` = a manifest `.json` with
-the same keys), `units?`, `height?` (px, default 480), `up?` (`"z"` default, or
-`"y"`; GLB files are Y-up). Part: `src` (`.stl`, `.step`/`.stp`, `.glb`),
+the same keys), `full?` (true: a full-page 3D view with prepared views, labels, motion,
+results; shown by `agent-canvas guide blocks scene`), `units?`, `height?` (px,
+default 480), `up?` (`"z"` default, or `"y"`; GLB files are Y-up). Part: `src` (`.stl`, `.step`/`.stp`, `.glb`),
 `name?` (default: file name), `group?`, `colour?` (CSS hex; STEP and GLB colours
 are used without it), `opacity?` (0..1), `visible?` (false: not fetched until
 the owner shows it), `split?` (STEP only: one part per solid, named from the
 file, grouped by `group` or the file name).
-The owner gets a part list (group rows and part rows with checkbox, colour and
-opacity), view buttons (iso, top, front, side, reset, fit), a section plane
-(X, Y or Z with slider and flip) and a Mark toggle. The section shows each cut
-part as a full body: its cut face is a lighter shade of the part's colour,
-hatched (direction alternates between neighbours). See-through parts (opacity
-below 1) get no cut face. Only closed solids get one: an open surface (an STL
-shell with gaps) shows as a hollow shell, lighter inside. Parts show as they
-arrive;
-one that fails shows its error in its row and in `errors`. Rewriting the page or
+The owner gets a part list (groups and parts with checkbox, colour and opacity),
+view buttons, a section plane (X, Y or Z with slider and flip) and a Mark toggle.
+A cut part shows as a full body with a hatched face in a lighter shade; see-through
+parts (opacity below 1) and open surfaces (an STL shell with gaps) get no cut
+face. Parts show as they arrive; one that fails shows its error in its row and in `errors`. Rewriting the page or
 a part file keeps the owner's visibility, colours, section and camera. The 3D
 view appears in screenshots.
 Produces: mark click -> `scene-mark` action, value `{point, normal, label, part}`

@@ -1097,6 +1097,7 @@ export class CanvasScene extends CanvasBlock {
       if (this.autoFit && this.initialBox()) this.fitInitial();
       for (const feature of this.features) if (feature.frame) feature.frame();
     }
+    this.placeMarks();
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -1365,10 +1366,14 @@ export class CanvasScene extends CanvasBlock {
     const {hit, ray} = picked;
     const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
     if (normal.dot(ray.direction) > 0) normal.negate(); // face the viewer
+    // In the coordinates of the files, also on a part that is moved now.
+    const {part} = hit.object.userData;
+    const back = part.moved.clone().invert();
     const marks = this.state.marks = this.state.marks || [];
     const mark = {
-      point: hit.point.toArray().map(round), normal: normal.toArray().map(round),
-      label: marks.length + 1, part: hit.object.userData.part.name,
+      point: hit.point.clone().applyMatrix4(back).toArray().map(round),
+      normal: normal.transformDirection(back).toArray().map(round),
+      label: marks.length + 1, part: part.name,
     };
     marks.push(mark);
     this.addSprite(mark);
@@ -1380,10 +1385,21 @@ export class CanvasScene extends CanvasBlock {
     const THREE = this.THREE;
     const size = (this.diagonal || 1) * 0.07;
     const sprite = markSprite(THREE, mark.label, size);
-    sprite.position.fromArray(mark.point).addScaledVector(
-      new THREE.Vector3(...mark.normal), size * 0.3);
+    Object.assign(sprite.userData, {
+      part: mark.part, home: new THREE.Vector3(...mark.point).addScaledVector(
+        new THREE.Vector3(...mark.normal), size * 0.3),
+    });
     this.scene.add(sprite);
     this.markSprites.push(sprite);
+  }
+
+  // A mark goes with its part.
+  placeMarks() {
+    for (const {position, userData: {part, home}} of this.markSprites || []) {
+      position.copy(home);
+      const moved = this.parts.find((p) => p.name === part)?.moved;
+      if (moved) position.applyMatrix4(moved);
+    }
   }
 
   restoreMarks() {

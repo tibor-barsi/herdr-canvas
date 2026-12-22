@@ -88,7 +88,11 @@ const CSS = `
 /* an enlarged small view keeps its way back at the upper left */
 .scene.full:not(.page) .bar-view { max-width: calc(100% - 366px); }
 .scene.full:not(.page).list-folded .bar-view { max-width: calc(100% - 226px); }
-.scene.full .bar-use { bottom: 14px; left: 50%; transform: translateX(-50%); }
+/* between the size note and the window's Send button */
+.scene.full .bar-use {
+  bottom: 14px; left: calc(50% + 66px); transform: translateX(-50%);
+  width: max-content; max-width: calc(100% - 290px); box-sizing: border-box;
+}
 .scene.full .scene-side { top: 12px; right: 12px; width: 274px; min-width: 0; padding: 10px 12px; }
 .scene.full.list-folded .scene-side { width: 136px; }
 .scene.full .part-list { max-height: calc(100vh - 110px); }
@@ -181,7 +185,7 @@ const CSS = `
 
 /* calculated results (SCN-20) and print bed (SCN-21) */
 .result-tools button[hidden] { display: none; }
-.result-tools select { font: inherit; font-size: 13px; max-width: 11em; color: var(--ac-fg);
+.result-tools select { font: inherit; font-size: 13px; max-width: 11em; padding: 1px 2px; height: 25px; color: var(--ac-fg);
   background: var(--ac-subtle); border: 1px solid var(--ac-border); border-radius: 6px; }
 .result-card {
   position: absolute; z-index: 1; left: 8px; top: 8px; width: 180px; max-height: calc(100% - 60px);

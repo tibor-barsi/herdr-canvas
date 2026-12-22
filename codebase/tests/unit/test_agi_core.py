@@ -173,6 +173,15 @@ def test_agi_17_guide_blocks_with_names_prints_the_preamble_and_those_sections(
     assert again[1].count("## `canvas-ask`") == 1
 
 
+def test_agi_17_the_scene_section_brings_the_full_view(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    code, text = blocks_output(capsys, "scene")
+    assert code == 0 and text.count("\n## ") == 1
+    assert text.count("### The full 3D view") == 1
+    assert "full 3D view" not in blocks_output(capsys, "model")[1]
+
+
 def test_agi_17_an_unknown_block_name_is_a_usage_error_listing_the_valid_ones(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

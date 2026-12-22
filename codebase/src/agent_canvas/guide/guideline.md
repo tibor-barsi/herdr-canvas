@@ -106,7 +106,8 @@ before you tell the owner the page is ready; `info` items are judgement calls.
 
 `agent-canvas new NAME --template compare|results|run|geometry|scene|cards` (MCP:
 `new_page`) writes `NAME.TAG.draft.html`; replace its `(replace)` placeholders;
-`new --list` describes the templates. The kit stylesheet `/static/kit/kit.css`
+`new --list` describes the templates. A model to look at on its own: `scene`, a 3D
+view that fills the page (`agent-canvas guide blocks scene`). The kit stylesheet `/static/kit/kit.css`
 and its classes (`.page`, `.cards`, `.panels`, `.badge`, ...) are in
 `agent-canvas guide blocks kit`.
 
