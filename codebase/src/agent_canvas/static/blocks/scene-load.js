@@ -195,3 +195,33 @@ export function disposeObject(object) {
     }
   });
 }
+
+// True when every edge of the mesh is shared by an even number of triangles, so the
+// surface encloses a volume whose cut can be filled. Vertices are matched by position
+// (STL and STEP meshes repeat them per facet or face), rounded to a millionth of the size.
+export function isClosed(geometry) {
+  const position = geometry.attributes.position;
+  geometry.computeBoundingSphere();
+  const step = (geometry.boundingSphere.radius || 1) * 1e-6;
+  const ids = new Map();
+  const vertex = new Uint32Array(position.count);
+  for (let i = 0; i < position.count; i++) {
+    const key = [position.getX(i), position.getY(i), position.getZ(i)]
+      .map((v) => Math.round(v / step)).join(",");
+    if (!ids.has(key)) ids.set(key, ids.size);
+    vertex[i] = ids.get(key);
+  }
+  const index = geometry.index ? geometry.index.array : null;
+  const count = index ? index.length : position.count;
+  const open = new Set();
+  for (let t = 0; t + 2 < count; t += 3) {
+    for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+      const p = vertex[index ? index[t + a] : t + a];
+      const q = vertex[index ? index[t + b] : t + b];
+      const edge = Math.min(p, q) * ids.size + Math.max(p, q);
+      if (open.has(edge)) open.delete(edge);
+      else open.add(edge);
+    }
+  }
+  return open.size === 0;
+}

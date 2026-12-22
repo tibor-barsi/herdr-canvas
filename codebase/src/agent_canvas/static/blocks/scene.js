@@ -4,11 +4,13 @@
 // live in ``this.state`` (the element), so they survive page updates (SCN-06).
 import { CanvasBlock, checkSchema, h, latchWheel } from "./base.js";
 import { markSprite, round } from "./model.js";
-import { FEATURES, featureKeys, featureProblem } from "./scene-features.js";
+import { FEATURES, featureKeys, featurePartProblem, featureProblem } from "./scene-features.js";
 import { PartList } from "./scene-list.js";
+import { isNamed, kindOf } from "./scene-names.js";
 import {
-  fetchBytes, loadSceneLibs, parseFile, disposeObject, extensionOf, readManifest,
+  fetchBytes, loadSceneLibs, parseFile, disposeObject, extensionOf, isClosed, readManifest,
 } from "./scene-load.js";
+import { paintShapes } from "./scene-paint.js";
 import { sceneSheet } from "./scene-style.js";
 import { SceneTools } from "./scene-tools.js";
 import { readVersions } from "./scene-versions.js";
@@ -32,6 +34,7 @@ const VIEWS = {
 const AXES = ["x", "y", "z"];
 const MOVES = ["motion", "explode"]; // sources of part movements, the first applied first
 const FIELD = 40; // vertical field of view of the camera with perspective, degrees
+const LONG_LIST = 25; // rows above which the groups of the parts list start folded
 const SEE_THROUGH = 0.25; // opacity that the see-through button gives a part or group
 const SCENE_KEYS = {
   parts: "array", units: "string", height: "number", up: "z|y", full: "boolean", ...featureKeys(),
@@ -48,36 +51,6 @@ const stem = (src) => {
 
 const lighten = (rgb) => [rgb.r, rgb.g, rgb.b].map((c) => c + (1 - c) * CAP_LIGHTEN);
 const noRaycast = () => {};
-
-// True when every edge of the mesh is shared by an even number of triangles, so the
-// surface encloses a volume whose cut can be filled. Vertices are matched by position
-// (STL and STEP meshes repeat them per facet or face), rounded to a millionth of the size.
-function isClosed(geometry) {
-  const position = geometry.attributes.position;
-  geometry.computeBoundingSphere();
-  const step = (geometry.boundingSphere.radius || 1) * 1e-6;
-  const ids = new Map();
-  const vertex = new Uint32Array(position.count);
-  for (let i = 0; i < position.count; i++) {
-    const key = [position.getX(i), position.getY(i), position.getZ(i)]
-      .map((v) => Math.round(v / step)).join(",");
-    if (!ids.has(key)) ids.set(key, ids.size);
-    vertex[i] = ids.get(key);
-  }
-  const index = geometry.index ? geometry.index.array : null;
-  const count = index ? index.length : position.count;
-  const open = new Set();
-  for (let t = 0; t + 2 < count; t += 3) {
-    for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
-      const p = vertex[index ? index[t + a] : t + a];
-      const q = vertex[index ? index[t + b] : t + b];
-      const edge = Math.min(p, q) * ids.size + Math.max(p, q);
-      if (open.has(edge)) open.delete(edge);
-      else open.add(edge);
-    }
-  }
-  return open.size === 0;
-}
 
 // A small repeating tile of one diagonal line (white elsewhere), multiplied with the cap colour.
 function hatchTexture(THREE) {
@@ -108,7 +81,8 @@ function partProblem(part) {
   }
   const problem = checkSchema(part, {
     src: "string!", name: "string", group: "string", colour: "string",
-    opacity: "number", visible: "boolean", split: "boolean", ...featureKeys("partKeys"),
+    opacity: "number", visible: "boolean", split: "boolean", groups: "object",
+    ...featureKeys("partKeys"),
   });
   if (problem) return problem.replace("config key", "key");
   const extension = extensionOf(part.src);
@@ -124,6 +98,10 @@ function partProblem(part) {
   if (part.split && ![".step", ".stp"].includes(extension)) {
     return `split only works for STEP files, not ${part.src}`;
   }
+  if (part.groups && !(part.split && Object.values(part.groups).every(
+    (names) => Array.isArray(names) && names.every((name) => typeof name === "string")))) {
+    return '"groups" must be {"group": ["part name", ...]}, for a split file';
+  }
   return null;
 }
 
@@ -131,7 +109,7 @@ function partProblem(part) {
 function partsProblem(parts) {
   if (!Array.isArray(parts) || !parts.length) return '"parts" must list at least one part';
   for (const [index, part] of parts.entries()) {
-    const problem = partProblem(part);
+    const problem = partProblem(part) || featurePartProblem(part);
     if (problem) return `part ${index + 1}: ${problem}`;
   }
   return null;
@@ -330,7 +308,7 @@ export class CanvasScene extends CanvasBlock {
       seeThrough: (ids) => this.toggleSeeThrough(ids),
       fold: () => this.foldList(!this.state.listFolded),
       toggleGroup: (name) => {
-        this.state.collapsed[name] = !this.state.collapsed[name];
+        this.state.collapsed[name] = !this.isCollapsed(name);
         this.syncList();
       },
     });
@@ -395,6 +373,7 @@ export class CanvasScene extends CanvasBlock {
   applyFull() {
     const full = this.isFull;
     this.viewWrapper.classList.toggle("full", full);
+    this.viewWrapper.classList.toggle("page", this.full);
     if (full) this.states.add("full");
     else this.states.delete("full");
     this.viewWrapper.classList.toggle("list-folded", Boolean(this.state.listFolded));
@@ -409,9 +388,30 @@ export class CanvasScene extends CanvasBlock {
     this.draw();
   }
 
-  // Width that the open parts list covers on the right of the full view, in pixels.
-  get covered() {
-    return this.isFull && !this.state.listFolded ? this.sideBox.offsetWidth + 12 : 0;
+  // The part of the view that bars, tabs, parts list and colour scale leave free, in pixels.
+  get free() {
+    const {clientWidth: right, clientHeight: bottom} = this.viewer;
+    const free = {left: 0, top: 0, right, bottom};
+    if (!this.isFull) return free;
+    const base = this.viewer.getBoundingClientRect();
+    const box = (selector) => {
+      const r = this.viewWrapper.querySelector(selector).getBoundingClientRect();
+      return r.width ? {left: r.left - base.left, right: r.right - base.left,
+        top: r.top - base.top, bottom: r.bottom - base.top} : null;
+    };
+    free.top = Math.max(0, ...[".bar-view", ".view-tabs"].map((bar) => box(bar)?.bottom ?? 0));
+    free.bottom = box(".bar-use")?.top ?? bottom;
+    free.left = box(".result-card")?.right ?? 0;
+    if (!this.state.listFolded) free.right = box(".scene-side")?.left ?? right;
+    // A window too small for that keeps the whole view.
+    const small = free.right - free.left < 160 || free.bottom - free.top < 160;
+    return small ? {left: 0, top: 0, right, bottom} : free;
+  }
+
+  // Pixels from the middle of the view to the middle of its free part.
+  get freeMiddle() {
+    const {left, top, right, bottom} = this.free;
+    return [(left + right - this.viewer.clientWidth) / 2, (top + bottom - this.viewer.clientHeight) / 2];
   }
 
   foldList(folded) {
@@ -463,12 +463,15 @@ export class CanvasScene extends CanvasBlock {
   // that the lens sees at the orbit target.
   shapeCamera() {
     this.lens.aspect = this.aspect || 1;
-    // Move the picture to the middle of the part of the view that the list leaves free.
+    // Move the picture to the middle of the part of the view that stays free.
     const width = this.viewer.clientWidth;
     const height = this.viewer.clientHeight;
+    const [x, y] = this.freeMiddle;
+    this.shaped = `${x} ${y}`;
+    this.viewer.style.setProperty("--free-left", `${this.free.left}px`);
     for (const camera of [this.lens, this.flat]) {
-      if (this.covered && width && height) {
-        camera.setViewOffset(width, height, this.covered / 2, 0, width, height);
+      if ((x || y) && width && height) {
+        camera.setViewOffset(width, height, -x, -y, width, height);
       } else camera.clearViewOffset();
     }
     this.lens.updateProjectionMatrix();
@@ -529,8 +532,7 @@ export class CanvasScene extends CanvasBlock {
       entry.cfg = cfg;
       entry.index = cfg.index;
       for (const part of entry.parts) {
-        if (!cfg.split) part.group = cfg.group;
-        else part.group = cfg.group || stem(cfg.src);
+        part.group = cfg.split ? this.groupOf(cfg, part.name) : cfg.group;
       }
       return entry;
     });
@@ -580,6 +582,7 @@ export class CanvasScene extends CanvasBlock {
       this.loading -= 1;
       this.partsChanged();
       if (this.loading === 0) {
+        this.checkNames();
         this.viewer.classList.add("ready");
         this._notifyIdle();
       }
@@ -608,12 +611,32 @@ export class CanvasScene extends CanvasBlock {
     }
   }
 
+  // Once every split file has its parts: tell the agent about names that fit none of them.
+  // Not with versions: a name may belong to one that is not loaded.
+  checkNames() {
+    if (!this.renderer || this.config.versions || this.entries.some((e) => e.cfg.split && e.parts[0].status !== "ready")) return;
+    const names = this.features.flatMap((feature) => (feature.names ? feature.names() : []));
+    for (const entry of this.entries) {
+      for (const [group, list] of Object.entries(entry.cfg.raw.groups || {})) {
+        names.push(...list.map((name) => [`group "${group}"`, name]));
+      }
+    }
+    for (const [where, name] of names) {
+      if (!this.parts.some((part) => isNamed([name], part))) {
+        this.reportOnce(`canvas-scene: ${where}: no part or group is called "${name}"`);
+      }
+    }
+  }
+
   failEntry(entry, message) {
     for (const part of entry.parts) {
       part.status = "error";
       part.error = message;
     }
-    const text = `canvas-scene: part "${entry.cfg.name}": ${message}`;
+    this.reportOnce(`canvas-scene: part "${entry.cfg.name}": ${message}`);
+  }
+
+  reportOnce(text) {
     if (this.reported.has(text)) return;
     this.reported.add(text);
     window.agentCanvas.report("error", {
@@ -628,14 +651,13 @@ export class CanvasScene extends CanvasBlock {
     const placeholder = entry.parts[0];
     let parts;
     if (cfg.split) {
-      const group = cfg.group || stem(cfg.src);
-      const seen = new Map();
+        const seen = new Map();
       parts = solids.map((solid, index) => {
         let name = solid.name || `${cfg.name} ${index + 1}`;
         const count = (seen.get(name) || 0) + 1;
         seen.set(name, count);
         if (count > 1) name = `${name} (${count})`;
-        return this.makePart(entry, partId(cfg, name, `${cfg.src}#${name}`), name, group);
+        return this.makePart(entry, partId(cfg, name, `${cfg.src}#${name}`), name, this.groupOf(cfg, name));
       });
       this.inheritSettings(placeholder, parts);
       entry.parts = parts;
@@ -646,6 +668,12 @@ export class CanvasScene extends CanvasBlock {
     this.partsChanged();
     if (this.autoFit) this.fitInitial();
     this.draw();
+  }
+
+  // The group of a part of a split file: from ``groups``, else ``group`` or the file name.
+  groupOf(cfg, name) {
+    const own = Object.entries(cfg.raw.groups || {}).find(([, names]) => isNamed(names, {name}));
+    return own ? own[0] : cfg.group || stem(cfg.src);
   }
 
   // A split file was shown through its placeholder row: its children start shown too.
@@ -767,7 +795,7 @@ export class CanvasScene extends CanvasBlock {
   // A part without a colour of its own: one per file; in a split file one per kind of
   // part, where names that differ only in a trailing number are the same kind.
   paletteColour(part) {
-    const kind = (p) => p.name.replace(/[\s_\-.#(]*\d+\)?$/, "");
+    const kind = (p) => kindOf(p.name);
     const {entry} = part;
     const kinds = entry.cfg.split ? [...new Set(entry.parts.map(kind))] : [];
     return PALETTE[(entry.index + Math.max(0, kinds.indexOf(kind(part)))) % PALETTE.length];
@@ -826,6 +854,12 @@ export class CanvasScene extends CanvasBlock {
     this.draw();
   }
 
+  // A long list with several groups opens with the groups folded.
+  isCollapsed(name) {
+    return this.state.collapsed[name] ?? (this.parts.length > LONG_LIST
+      && new Set(this.parts.map((part) => part.group)).size > 1);
+  }
+
   syncList() {
     if (!this.list) return;
     const groups = [];
@@ -833,7 +867,7 @@ export class CanvasScene extends CanvasBlock {
     for (const part of this.parts) {
       const name = part.group;
       if (!byName.has(name)) {
-        const group = {name, collapsed: Boolean(name && this.state.collapsed[name]), parts: []};
+        const group = {name, collapsed: Boolean(name && this.isCollapsed(name)), parts: []};
         byName.set(name, group);
         groups.push(group);
       }
@@ -922,7 +956,11 @@ export class CanvasScene extends CanvasBlock {
       i & 4 ? box.max.z : box.min.z));
     const dir = direction.clone().normalize();
     let distance = radius * 3;
-    const hidden = this.covered / (this.viewer.clientWidth || 1); // share of the width
+    const size = [this.viewer.clientWidth || 1, this.viewer.clientHeight || 1];
+    const {left, top, right, bottom} = this.free;
+    const [x, y] = this.freeMiddle.map((v, i) => (2 * v) / size[i]); // from -1 to 1
+    const wide = (right - left) / size[0] || 1;
+    const high = (bottom - top) / size[1] || 1;
     for (let step = 0; step < 8; step++) {
       this.lens.position.copy(centre).addScaledVector(dir, distance);
       this.lens.lookAt(centre);
@@ -930,7 +968,7 @@ export class CanvasScene extends CanvasBlock {
       const half = Math.max(...corners.map(
         (c) => {
           const p = c.clone().project(this.lens);
-          return Math.max(Math.abs(p.x + hidden) / (1 - hidden), Math.abs(p.y));
+          return Math.max(Math.abs(p.x - x) / wide, Math.abs(p.y + y) / high);
         }));
       const ratio = half / FILL;
       if (Math.abs(ratio - 1) < 0.01) break;
@@ -1078,6 +1116,12 @@ export class CanvasScene extends CanvasBlock {
   draw() {
     if (!this.renderer) return;
     for (const feature of this.features) if (feature.frame) feature.frame();
+    if (this.shaped !== this.freeMiddle.join(" ")) { // a bar or the scale came, went or grew
+      this.shapeCamera();
+      if (this.autoFit && this.initialBox()) this.fitInitial();
+      for (const feature of this.features) if (feature.frame) feature.frame();
+    }
+    this.placeMarks();
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -1280,12 +1324,13 @@ export class CanvasScene extends CanvasBlock {
 
   // The keyboard's click: the active tool or mark mode acts at the middle of the free view.
   pickCentre() {
-    if (!this.state.marking && !this.state.tool && !this.pointing) return;
+    if (!this.state.marking && !this.state.tool && !this.pointing
+      && !this.features.some((f) => f.probing)) return;
     const rect = this.canvas.getBoundingClientRect();
-    const x = (rect.width - this.covered) / 2;
+    const [x, y] = this.freeMiddle.map((v, i) => v + [rect.width, rect.height][i] / 2);
     this.cross.hidden = false;
-    this.cross.style.left = `${x}px`;
-    this.clicked({clientX: rect.left + x, clientY: rect.top + rect.height / 2});
+    Object.assign(this.cross.style, {left: `${x}px`, top: `${y}px`});
+    this.clicked({clientX: rect.left + x, clientY: rect.top + y});
   }
 
   clicked(event) {
@@ -1293,7 +1338,7 @@ export class CanvasScene extends CanvasBlock {
       this.markAt(event);
       return;
     }
-    const feature = this.activeFeature;
+    const feature = this.activeFeature || this.features.find((f) => f.probing);
     if (feature && feature.click) feature.click(this.pick(event), event);
   }
 
@@ -1360,10 +1405,14 @@ export class CanvasScene extends CanvasBlock {
     const {hit, ray} = picked;
     const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
     if (normal.dot(ray.direction) > 0) normal.negate(); // face the viewer
+    // In the coordinates of the files, also on a part that is moved now.
+    const {part} = hit.object.userData;
+    const back = part.moved.clone().invert();
     const marks = this.state.marks = this.state.marks || [];
     const mark = {
-      point: hit.point.toArray().map(round), normal: normal.toArray().map(round),
-      label: marks.length + 1, part: hit.object.userData.part.name,
+      point: hit.point.clone().applyMatrix4(back).toArray().map(round),
+      normal: normal.transformDirection(back).toArray().map(round),
+      label: marks.length + 1, part: part.name,
     };
     marks.push(mark);
     this.addSprite(mark);
@@ -1375,10 +1424,21 @@ export class CanvasScene extends CanvasBlock {
     const THREE = this.THREE;
     const size = (this.diagonal || 1) * 0.07;
     const sprite = markSprite(THREE, mark.label, size);
-    sprite.position.fromArray(mark.point).addScaledVector(
-      new THREE.Vector3(...mark.normal), size * 0.3);
+    Object.assign(sprite.userData, {
+      part: mark.part, home: new THREE.Vector3(...mark.point).addScaledVector(
+        new THREE.Vector3(...mark.normal), size * 0.3),
+    });
     this.scene.add(sprite);
     this.markSprites.push(sprite);
+  }
+
+  // A mark goes with its part.
+  placeMarks() {
+    for (const {position, userData: {part, home}} of this.markSprites || []) {
+      position.copy(home);
+      const moved = this.parts.find((p) => p.name === part)?.moved;
+      if (moved) position.applyMatrix4(moved);
+    }
   }
 
   restoreMarks() {
@@ -1442,6 +1502,26 @@ export class CanvasScene extends CanvasBlock {
   /** The viewer as an image, for screenshots (WebGL is not captured by snapdom). */
   async snapshot() {
     this.draw();
-    return {image: this.canvas, rect: this.canvas.getBoundingClientRect()};
+    const rect = this.canvas.getBoundingClientRect();
+    const image = h("canvas", {width: this.canvas.width, height: this.canvas.height});
+    const context = image.getContext("2d");
+    context.drawImage(this.canvas, 0, 0);
+    context.scale(image.width / rect.width, image.height / rect.height);
+    for (const svg of this.viewer.querySelectorAll(".scene-labels svg, .measure-layer svg")) {
+      paintShapes(context, svg);
+    }
+    return {image, rect, keep: this.controlBoxes()};
+  }
+
+  // The controls that stand over the model: the picture of the page shows them on top of it.
+  controlBoxes() {
+    const nodes = this.viewWrapper.querySelectorAll(
+      ".scene.full .bar, .scene.full .scene-side, .scene.full .size-note, .view-tabs, .scene-panel, "
+      + ".axis-cross, .viewer > .enlarge, .result-card, .result-max > *, .result-tip, .bed-note, "
+      + ".scene-label, .measure-label, .measure-hint, .select-card");
+    return [...nodes].filter((node) => node.checkVisibility()).map((node) => {
+      const {left, top, width, height} = node.getBoundingClientRect();
+      return {left, top, width, height, radius: parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0};
+    });
   }
 }

@@ -359,3 +359,25 @@ def test_scn_18_the_comparison_fits_the_owners_window(owner, make, scheme) -> No
     assert control["x"] + control["width"] <= side["x"]
     assert control["y"] + control["height"] <= bar["y"] + bar["height"]
     keep_shot(owner, f"versions-{scheme}.png")
+
+
+def test_scn_18_parts_that_were_only_numbered_anew_are_unchanged(owner, make) -> None:  # noqa: ANN001
+    boxes = {f"box{i}.stl": box_stl((20 * i, 0, 0), (10, 10, 5 + i)) for i in range(4)}
+
+    def numbered(*order: int) -> list[dict]:
+        return [
+            {"src": f"box{b}.stl", "name": f"pin-{i}"} for i, b in enumerate(order, 1)
+        ]
+
+    versions = [
+        {"name": "v1", "parts": numbered(0, 1, 2)},
+        {"name": "v2", "parts": numbered(1, 2, 3)},
+    ]
+    make(versions_page(versions), files=boxes)
+    wait_scene(owner)
+    for _ in range(2):  # the second comparison finds the same as the first
+        choose(owner, "v1 → v2")
+        assert legend(owner) == ["1 new", "0 changed", "1 removed", "2 unchanged"]
+        assert shadow(owner, ".part-row").count() == 4
+        choose(owner, "v2")
+        assert shadow(owner, ".part-row").count() == 3

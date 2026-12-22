@@ -11,10 +11,9 @@ import pytest
 
 from helpers import decode_png
 
-from .scene_fixtures import box_stl
+from .scene_fixtures import box_stl, two_solid_step
 from .support import call
 from .test_scene_block import (
-    button,
     direction,
     info,
     keep_picture,
@@ -91,9 +90,12 @@ def test_scn_10_a_small_scene_enlarges_and_goes_back(owner, make) -> None:  # no
     wait_scene(owner)
     assert not fills_the_page(owner)
     assert shadow(owner, "[data-menu=Look]").is_hidden()
+    owner.page.set_viewport_size({"width": 1129, "height": 792})
     shadow(owner, ".enlarge").click()
     assert fills_the_page(owner)
     assert shadow(owner, "[data-menu=Look]").is_visible()
+    back, bar = rect(owner, ".enlarge"), rect(owner, ".bar-view")
+    assert back["x"] + back["w"] <= bar["x"]  # the way back is never covered
     shadow(owner, ".enlarge").click()
     assert rect(owner, ".viewer")["h"] == pytest.approx(300, abs=3)
     assert shadow(owner, "[data-menu=Look]").is_hidden()
@@ -171,7 +173,7 @@ def test_scn_10_look_and_section_survive_a_page_update(owner, make) -> None:  # 
     wait_scene(owner)
     shadow(owner, "[data-menu=Look]").click()
     shadow(owner, "[data-scene-tool='look.perspective']").click()
-    button(owner, "X").click()
+    shadow(owner, "[aria-label='Section plane X']").click()
     made.rewrite(scene_page(PARTS, full=True, units="mm"))
     owner.frame.wait_for_function(
         "() => document.querySelector('canvas-scene').shadowRoot"
@@ -349,3 +351,49 @@ def test_scn_10_a_look_at_the_full_view_shows_the_model(owner, make, scheme) -> 
     _, _, rows = decode_png(Path(result["png"]).read_bytes())
     orange = sum(near(p, (217, 145, 74), 60) for row in rows for p in row)
     assert orange > 2000  # the post
+
+
+# ---- names and groups of a split file (SCN-01, SCN-02) ------------------------------
+
+
+def split_page(**config) -> str:  # noqa: ANN003
+    part = {"src": "two.step", "split": True, **config.pop("part", {})}
+    return scene_page([part], full=True, **config)
+
+
+def test_scn_02_a_split_file_is_grouped_by_part_names(owner, make) -> None:  # noqa: ANN001
+    files = {"two.step": two_solid_step()}
+    make(split_page(), files=files)
+    wait_scene(owner)
+    first, second = info(owner)
+    make(split_page(part={"groups": {"One": [first]}, "group": "Rest"}), files=files)
+    wait_scene(owner)
+    found = {name: part["group"] for name, part in info(owner).items()}
+    assert found == {first: "One", second: "Rest"}
+
+
+def test_scn_01_a_name_that_fits_no_part_of_a_split_file_is_reported(
+    owner, make
+) -> None:  # noqa: ANN001
+    files = {"two.step": two_solid_step()}
+    labels = [{"text": "nut", "at": [0, 0, 0], "part": "nut"}]
+    made = make(split_page(labels=labels), files=files)
+    wait_scene(owner)
+    result = call(owner, "POST", f"/api/sessions/{made.sid}/look", json={"width": 900})
+    messages = [e["message"] for e in result["errors"]]
+    assert messages == ['canvas-scene: label "nut": no part or group is called "nut"']
+
+
+def test_scn_10_the_picture_of_the_page_shows_the_controls_over_the_model(
+    owner, make
+) -> None:  # noqa: ANN001
+    made = make("<title>Model</title>" + scene_page(PARTS, full=True), files=FILES)
+    wait_scene(owner)
+    size = {"width": 1100, "height": 760, "scheme": "light"}
+    result = call(owner, "POST", f"/api/sessions/{made.sid}/look", json=size)
+    keep_picture(result, "full-look-controls.png")
+    _, _, rows = decode_png(Path(result["png"]).read_bytes())
+    # The parts list is at the upper right: its pale box and the blue of its sliders.
+    corner = [p for row in rows[14:120] for p in row[830:1080]]
+    assert sum(near(p, (255, 255, 255), 2) for p in corner) > len(corner) / 2
+    assert sum(near(p, (36, 86, 200), 40) for p in corner) > 200

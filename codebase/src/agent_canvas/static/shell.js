@@ -443,6 +443,7 @@ function loadFrame(url) {
 const PRIVATE_MESSAGES = new Map([
   ["copy", {fields: ["id", "step", "kind", "text"], handle: (m) => answerRelay.onFrameCopy(m)}],
   ["open-file", {fields: ["path"], handle: (m) => answerRelay.onFrameOpen(m)}],
+  ["download", {fields: ["path"], handle: (m) => answerRelay.onFrameDownload(m)}],
 ]);
 const PRIVATE_LIMIT = 1024;
 let warnedPlain = false;

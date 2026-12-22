@@ -147,7 +147,9 @@ export class SceneVersions {
     this.view = view;
     this.problem = null; // why the version asked for last is not on screen
     this.kinds = new Map(); // part -> its key in KINDS, during a comparison
+    this.pairs = new Map(); // changed part -> what it was in the version before
     this.shapes = new WeakMap(); // object of a part -> {old, same}: the last comparison
+    this.prints = new WeakMap(); // object of a part -> its fingerprint among all parts
     this.outlines = new Map(); // changed part -> {old, now, lines}, the objects compared
     this.buttons = h("span", {class: "version-steps"});
     this.legend = h("span", {class: "version-legend", role: "status"});
@@ -185,8 +187,12 @@ export class SceneVersions {
     if (!step) return all;
     const shown = this.partsOf(step.name);
     if (step.before === null) return shown;
+    const older = this.partsOf(step.before);
+    if (older.some((part) => this.kinds.has(part))) {
+      return [...shown, ...older.filter((part) => this.kinds.get(part) === "removed")];
+    }
     const ids = new Set(shown.map((part) => part.id));
-    return [...shown, ...this.partsOf(step.before).filter((part) => !ids.has(part.id))];
+    return [...shown, ...older.filter((part) => !ids.has(part.id))];
   }
 
   key(name, argument) {
@@ -250,16 +256,55 @@ export class SceneVersions {
     else this.syncLegend(alone ? [] : this.counts());
   }
 
+  // First by name; then an equal shape in the same place under another name, because an
+  // export may number the parts anew; what is left counts as changed, new or removed.
   compare(step) {
-    const older = new Map(this.partsOf(step.before).map((part) => [part.id, part]));
+    const older = new Set(this.partsOf(step.before));
+    for (const old of older) old.id = old.ownId = old.ownId ?? old.id;
+    const names = new Map([...older].map((old) => [old.id, old]));
     const kinds = new Map();
-    for (const part of this.partsOf(step.name)) {
-      const old = older.get(part.id);
-      older.delete(part.id);
-      kinds.set(part, !old ? "added" : this.isSame(old, part) ? "same" : "changed");
+    const settle = (part, old) => {
+      older.delete(old);
+      kinds.set(part, "same");
+      kinds.set(old, "same");
+    };
+    const parts = this.partsOf(step.name);
+    for (const part of parts) {
+      const old = names.get(part.id);
+      if (old && this.isSame(old, part)) settle(part, old);
     }
-    for (const part of older.values()) kinds.set(part, "removed");
+    const open = parts.filter((part) => !kinds.has(part));
+    const grid = Math.max(1e-9, ...parts.map((part) => stepOf(part)));
+    const prints = new Map([...older].map((old) => [this.printOf(old, grid), old]));
+    for (const part of open) {
+      const old = prints.get(this.printOf(part, grid));
+      if (old && older.has(old)) settle(part, old);
+    }
+    this.pairs = new Map();
+    for (const part of open) {
+      if (kinds.has(part)) continue;
+      const old = names.get(part.id);
+      const known = old && older.delete(old);
+      kinds.set(part, known ? "changed" : "added");
+      if (!known) continue;
+      this.pairs.set(part, old);
+      kinds.set(old, "changed");
+    }
+    const ids = new Set(parts.map((part) => part.id));
+    for (const old of older) {
+      kinds.set(old, "removed");
+      if (ids.has(old.id)) old.id += `|${step.before}`; // its name is taken by another part
+    }
     return kinds;
+  }
+
+  printOf(part, grid) {
+    let known = this.prints.get(part.object);
+    if (!known || known.grid !== grid) {
+      known = {grid, print: fingerprint(this.view.THREE, part, grid)};
+      this.prints.set(part.object, known);
+    }
+    return known.print;
   }
 
   isSame(old, part) {
@@ -272,9 +317,10 @@ export class SceneVersions {
   }
 
   counts() {
-    const all = [...this.kinds.values()];
-    return Object.keys(KINDS).map(
-      (kind) => [kind, `${all.filter((k) => k === kind).length} ${KINDS[kind].word}`]);
+    const now = new Set(this.partsOf(this.step.name));
+    const count = (kind) => [...this.kinds]
+      .filter(([part, k]) => k === kind && (kind === "removed" || now.has(part))).length;
+    return Object.keys(KINDS).map((kind) => [kind, `${count(kind)} ${KINDS[kind].word}`]);
   }
 
   syncButtons(step) {
@@ -303,14 +349,14 @@ export class SceneVersions {
   // Of the old shape of each changed part, the edges that differ, over the new shape.
   syncOutlines(step) {
     const {THREE, overlay} = this.view;
-    const older = new Map(step.before === null ? [] : this.partsOf(step.before).map((part) => [part.id, part]));
+    const now = new Set(this.partsOf(step.name));
     for (const [part, {old, now}] of [...this.outlines]) {
-      if (this.kinds.get(part) !== "changed" || older.get(part.id).object !== old
+      if (this.kinds.get(part) !== "changed" || this.pairs.get(part).object !== old
         || part.object !== now) this.dropOutline(part);
     }
     for (const [part, kind] of this.kinds) {
-      if (kind !== "changed" || this.outlines.has(part)) continue;
-      const old = older.get(part.id);
+      if (kind !== "changed" || !now.has(part) || this.outlines.has(part)) continue;
+      const old = this.pairs.get(part);
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute("position",
         new THREE.Float32BufferAttribute(lostEdges(THREE, old, part), 3));
