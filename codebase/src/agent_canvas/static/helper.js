@@ -32,6 +32,29 @@
     window.parent.postMessage(message, "*");
   }
 
+  // A page opened by its own address has no shell around it: ``post`` reaches the page
+  // itself and answers and comments would be lost, so say so. Inside the shell and the
+  // look render the page is always in a frame.
+  if (window.parent === window) {
+    const showNotice = () => {
+      const notice = document.createElement("div");
+      notice.setAttribute("data-agent-canvas-notice", "");
+      notice.textContent = "This page is open outside the canvas window, so answers and "
+        + "comments made here are not sent. Open it in the canvas window instead.";
+      notice.style.cssText = "position:sticky;top:0;z-index:2147483647;padding:10px 16px;"
+        + "font:600 15px/1.4 system-ui,sans-serif;text-align:center;"
+        + "background:#fde68a;color:#451a03;border-bottom:2px solid #b45309;";
+      const dark = document.createElement("style");
+      dark.textContent = "@media (prefers-color-scheme: dark) { [data-agent-canvas-notice] "
+        + "{ background: #78350f !important; color: #fef3c7 !important; "
+        + "border-bottom-color: #f59e0b !important; } }";
+      document.body.prepend(notice);
+      document.head.append(dark);
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", showNotice);
+    else showNotice();
+  }
+
   // ---- the private channel to the shell (DO-02, CNT-03, CNT-01, A-340) ------------------
   //
   // This helper makes one MessagePort pair and hands the shell its other end with the

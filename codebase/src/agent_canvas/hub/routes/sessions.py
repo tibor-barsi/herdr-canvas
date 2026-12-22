@@ -707,10 +707,17 @@ def _next_step(
     title = given or _page_title(path) or page
     if rendered is True:
         told = f'Tell the owner the page "{title}" is on the canvas.'
+    elif rendered == "pending":
+        told = (
+            f'A canvas window is connected but has not shown the page "{title}" '
+            "yet; it is in the session's card in the canvas window. Tell the owner "
+            f'the page title "{title}".'
+        )
     else:
         told = (
-            f'No window showed the page "{title}" (none is open, or it did not '
-            f"load in time). Give the owner this address: {url}"
+            f'No window showed the page "{title}" (none is open). Give the owner '
+            f"this address: {url} Answers cannot be given at that address, only "
+            "in the canvas window."
         )
     return (
         f"{told} Answers come with "
