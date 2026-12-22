@@ -4,7 +4,7 @@
 // in a small one; the owner's choice is kept in ``state.look``.
 import { h } from "./base.js";
 
-const EDGE_ANGLE = 28; // degrees between two faces from which their edge is drawn
+export const EDGE_ANGLE = 28; // degrees between two faces from which their edge is drawn
 const GRID_CELLS = 40;
 const AXIS_COLOURS = {x: "#d9534f", y: "#3f9d5a", z: "#4a7fd1"};
 
@@ -88,7 +88,7 @@ export class SceneLook {
     const {THREE} = this.view;
     const on = this.on("edges");
     const parts = new Set(this.view.parts.filter((part) => part.object));
-    for (const part of [...this.edges.keys()]) if (!parts.has(part)) this.edges.delete(part);
+    for (const part of [...this.edges.keys()]) if (!part.object) this.edges.delete(part);
     for (const part of parts) {
       let lines = this.edges.get(part);
       if (!lines && on) {

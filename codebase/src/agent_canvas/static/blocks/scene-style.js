@@ -127,6 +127,17 @@ const CSS = `
 .part-bar { grid-column: 1 / -1; height: 2px; background: transparent; }
 .part-bar > div { height: 100%; width: 0; background: var(--ac-accent); }
 .part-row[data-status="ready"] .part-bar, .part-row[data-status="pending"] .part-bar { display: none; }
+
+/* model versions and what changed between them (SCN-18) */
+.versions { display: none; }
+.scene.full .versions:not([hidden]) { display: contents; }
+.version-steps, .version-legend { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.version-steps button { max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.version-legend { column-gap: 10px; font-size: 12px; }
+.version-kind::before {
+  content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 4px;
+  border-radius: 2px; background: var(--kind);
+}
 `;
 
 export const sceneSheet = new CSSStyleSheet();

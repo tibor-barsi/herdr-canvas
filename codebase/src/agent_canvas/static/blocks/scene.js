@@ -6,9 +6,12 @@ import { CanvasBlock, checkSchema, h, latchWheel } from "./base.js";
 import { markSprite, round } from "./model.js";
 import { FEATURES, featureKeys, featureProblem } from "./scene-features.js";
 import { PartList } from "./scene-list.js";
-import { fetchBytes, loadSceneLibs, parseFile, disposeObject, extensionOf } from "./scene-load.js";
+import {
+  fetchBytes, loadSceneLibs, parseFile, disposeObject, extensionOf, readManifest,
+} from "./scene-load.js";
 import { sceneSheet } from "./scene-style.js";
 import { SceneTools } from "./scene-tools.js";
+import { readVersions } from "./scene-versions.js";
 import { sheet } from "./style.js";
 
 const PART_EXTENSIONS = [".stl", ".step", ".stp", ".glb"];
@@ -124,32 +127,48 @@ function partProblem(part) {
   return null;
 }
 
-/** Problem text for a complete scene config (``parts`` present), or null. */
-function sceneProblem(config) {
-  if (config.height !== undefined && config.height < 80) return '"height" must be at least 80';
-  if (!Array.isArray(config.parts) || !config.parts.length) return '"parts" must list at least one part';
-  for (const [index, part] of config.parts.entries()) {
+/** Problem text for a list of part entries, or null. */
+function partsProblem(parts) {
+  if (!Array.isArray(parts) || !parts.length) return '"parts" must list at least one part';
+  for (const [index, part] of parts.entries()) {
     const problem = partProblem(part);
     if (problem) return `part ${index + 1}: ${problem}`;
   }
-  return featureProblem(config);
+  return null;
 }
 
-// The part entries with defaults filled in and unique names.
-function normaliseParts(parts) {
+/** Problem text for a complete scene config (``parts`` or ``versions`` present), or null. */
+function sceneProblem(config) {
+  if (config.height !== undefined && config.height < 80) return '"height" must be at least 80';
+  return (config.versions ? null : partsProblem(config.parts))
+    || featureProblem({...config, parts: config.parts || []}, partsProblem);
+}
+
+// The part entries with defaults filled in and unique names. ``version`` is the name of
+// the model version that lists them (SCN-18); its parts are found again in the other
+// versions by group and name. The group of a split file is by default its file name, which
+// differs between versions: there the files count by their order.
+function normaliseParts(parts, version) {
   const seen = new Map();
-  return parts.map((raw) => {
+  let files = 0;
+  return parts.map((raw, index) => {
     let name = raw.name || stem(raw.src);
     const count = (seen.get(name) || 0) + 1;
     seen.set(name, count);
     if (count > 1) name = `${name} (${count})`;
+    const match = raw.group || (raw.split ? `file ${files += 1}` : "");
     return {
       src: raw.src, name, group: raw.group || null, colour: raw.colour || null,
       opacity: raw.opacity ?? 1, visible: raw.visible ?? true, split: Boolean(raw.split),
-      key: `${raw.src}|${name}|${raw.split ? "split" : ""}`, raw,
+      key: `${raw.src}|${name}|${raw.split ? "split" : ""}`
+        + (version === undefined ? "" : `|${match}|${version}`),
+      raw, version, match, index,
     };
   });
 }
+
+// The id under which a part's settings are kept; the versions of a model share them.
+const partId = (cfg, name, own) => (cfg.version === undefined ? own : `${cfg.match}|${name}`);
 
 export class CanvasScene extends CanvasBlock {
   static schema = {...SCENE_KEYS, src: "string"};
@@ -185,7 +204,7 @@ export class CanvasScene extends CanvasBlock {
   }
 
   validate(config) {
-    if (config.parts === undefined) {
+    if (config.parts === undefined && config.versions === undefined) {
       if (config.src === undefined) return 'config needs "parts" or "src" (a manifest .json file)';
       return extensionOf(config.src) === ".json" ? null : `src "${config.src}" must be a .json manifest`;
     }
@@ -195,33 +214,30 @@ export class CanvasScene extends CanvasBlock {
   // ---- config and manifest (SCN-01) ------------------------------------------------
 
   async resolveScene(config) {
-    let manifest = {};
-    if (config.parts === undefined) {
-      const response = await fetch(config.src, {cache: "no-store"});
-      if (!response.ok) throw new Error(`could not read manifest ${config.src} (${response.status})`);
-      try {
-        manifest = await response.json();
-      } catch (error) {
-        throw new Error(`manifest ${config.src} is not valid JSON`);
-      }
-      if (manifest === null || typeof manifest !== "object" || Array.isArray(manifest)) {
-        throw new Error(`manifest ${config.src} must be a JSON object`);
-      }
-    }
-    const scene = {...manifest, parts: config.parts ?? manifest.parts};
+    const manifest = config.parts === undefined && config.src !== undefined
+      ? await readManifest(config.src) : {};
+    const scene = {...manifest, parts: config.parts ?? manifest.parts, lists: null};
     for (const key of Object.keys(SCENE_KEYS)) {
       if (config[key] !== undefined) scene[key] = config[key];
     }
     const problem = checkSchema(scene, SCENE_KEYS) || sceneProblem(scene);
     if (problem) throw new Error(config.parts === undefined ? `manifest ${config.src}: ${problem}` : problem);
+    if (scene.versions) await this.loadVersions(scene);
     return scene;
+  }
+
+  // Add the part lists of the versions the owner has chosen to ``scene`` (SCN-18).
+  loadVersions(scene) {
+    return readVersions(scene, this.state.versions, partsProblem);
   }
 
   // ---- rendering ---------------------------------------------------------------------
 
   async render(config, wrapper) {
+    const generation = this._generation;
     const scene = await this.resolveScene(config);
     const libs = await loadSceneLibs();
+    if (generation !== this._generation) return; // a newer config is on its way
     const sameView = this.renderer && wrapper === this.viewWrapper;
     if (sameView && (scene.up || "z") === this.up) {
       this.reconcile(scene);
@@ -466,9 +482,11 @@ export class CanvasScene extends CanvasBlock {
 
   // ---- parts and entries ------------------------------------------------------------
 
-  /** All rows of the part list, in config order. */
+  /** All rows of the part list, in config order: of the versions on screen (SCN-18). */
   get parts() {
-    return this.entries.flatMap((entry) => entry.parts);
+    const all = this.entries.flatMap((entry) => entry.parts);
+    const versions = this.feature("versions");
+    return versions ? versions.onScreen(all) : all;
   }
 
   /** A plain description of every part, for tests and tools. */
@@ -488,22 +506,28 @@ export class CanvasScene extends CanvasBlock {
     };
   }
 
-  newEntry(cfg, index) {
-    const entry = {cfg, index, parts: [], promise: null};
-    entry.parts = [this.makePart(entry, cfg.key, cfg.name, cfg.group)];
+  newEntry(cfg) {
+    const entry = {cfg, index: cfg.index, parts: [], promise: null};
+    entry.parts = [this.placeholder(entry)];
     return entry;
+  }
+
+  placeholder(entry) {
+    const {cfg} = entry;
+    return this.makePart(entry, partId(cfg, cfg.name, cfg.key), cfg.name, cfg.group);
   }
 
   // Bring the entries in line with ``scene``; loaded parts and settings stay.
   reconcile(scene) {
-    const wanted = normaliseParts(scene.parts);
+    const wanted = (scene.lists || [scene]).flatMap(
+      ({parts, version}) => normaliseParts(parts, version));
     const old = new Map(this.entries.map((entry) => [entry.cfg.key, entry]));
-    this.entries = wanted.map((cfg, index) => {
+    this.entries = wanted.map((cfg) => {
       const entry = old.get(cfg.key);
       old.delete(cfg.key);
-      if (!entry) return this.newEntry(cfg, index);
+      if (!entry) return this.newEntry(cfg);
       entry.cfg = cfg;
-      entry.index = index;
+      entry.index = cfg.index;
       for (const part of entry.parts) {
         if (!cfg.split) part.group = cfg.group;
         else part.group = cfg.group || stem(cfg.src);
@@ -611,7 +635,7 @@ export class CanvasScene extends CanvasBlock {
         const count = (seen.get(name) || 0) + 1;
         seen.set(name, count);
         if (count > 1) name = `${name} (${count})`;
-        return this.makePart(entry, `${cfg.src}#${name}`, name, group);
+        return this.makePart(entry, partId(cfg, name, `${cfg.src}#${name}`), name, group);
       });
       this.inheritSettings(placeholder, parts);
       entry.parts = parts;
@@ -816,7 +840,8 @@ export class CanvasScene extends CanvasBlock {
       byName.get(name).parts.push({
         id: part.id, name: part.name, status: part.status, error: part.error,
         progress: part.progress, visible: this.setting(part, "visible"),
-        opacity: this.setting(part, "opacity"), colour: this.colourOf(part),
+        opacity: this.setting(part, "opacity"),
+        colour: this.painted(part, "colour") || this.colourOf(part),
       });
     }
     // Ungrouped parts come first, like the top level of a tree.
@@ -1298,8 +1323,25 @@ export class CanvasScene extends CanvasBlock {
     });
   }
 
+  /** What a comment over the view points at (SCN-17): see ``SceneChange.describe``. */
+  describeSpot(shape) {
+    const change = this.feature("change");
+    return change ? change.describe(shape) : null;
+  }
+
   // The surface point under the pointer: only parts that are shown and not cut away.
   pick(event) {
+    const {hits, ray} = this.surfacesAt(event);
+    const hit = hits.find((candidate) => !this.isCutAway(candidate.point));
+    return hit ? {hit, ray} : null;
+  }
+
+  isCutAway(point) {
+    return this.cutOn.value > 0.5 && this.plane.distanceToPoint(point) < 0;
+  }
+
+  // Every surface of the drawn parts under the pointer, nearest first.
+  surfacesAt(event) {
     const THREE = this.THREE;
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(
@@ -1307,11 +1349,9 @@ export class CanvasScene extends CanvasBlock {
       -((event.clientY - rect.top) / rect.height) * 2 + 1);
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(ndc, this.camera);
-    const targets = this.parts.filter((p) => this.isShown(p) && this.setting(p, "opacity") > 0.02);
-    const cutting = this.cutOn.value > 0.5;
-    const hits = raycaster.intersectObjects(targets.map((p) => p.object), true);
-    const hit = hits.find((candidate) => !cutting || this.plane.distanceToPoint(candidate.point) >= 0);
-    return hit ? {hit, ray: raycaster.ray} : null;
+    const targets = this.parts.filter(
+      (p) => p.object && p.object.visible && this.setting(p, "opacity") > 0.02);
+    return {hits: raycaster.intersectObjects(targets.map((p) => p.object), true), ray: raycaster.ray};
   }
 
   markAt(event) {
@@ -1381,10 +1421,9 @@ export class CanvasScene extends CanvasBlock {
   fileChanged(path) {
     super.fileChanged(path); // the manifest
     if (!this.renderer || typeof path !== "string") return;
-    for (const entry of this.entries) {
-      const resolved = decodeURIComponent(new URL(entry.cfg.src, document.baseURI).pathname);
-      if (resolved.endsWith("/" + path)) this.reloadEntry(entry);
-    }
+    const changed = (src) => decodeURIComponent(new URL(src, document.baseURI).pathname).endsWith("/" + path);
+    if ((this.config.versions || []).some((v) => v.src && changed(v.src))) this.reloadSource();
+    for (const entry of this.entries) if (changed(entry.cfg.src)) this.reloadEntry(entry);
   }
 
   reloadEntry(entry) {
@@ -1392,9 +1431,7 @@ export class CanvasScene extends CanvasBlock {
     entry.promise.then(() => {
       if (entry.removed || !this.renderer) return;
       for (const part of entry.parts) this.removePartObject(part);
-      if (entry.cfg.split) {
-        entry.parts = [this.makePart(entry, entry.cfg.key, entry.cfg.name, entry.cfg.group)];
-      }
+      if (entry.cfg.split) entry.parts = [this.placeholder(entry)];
       entry.promise = null;
       this.startLoad(entry);
     });

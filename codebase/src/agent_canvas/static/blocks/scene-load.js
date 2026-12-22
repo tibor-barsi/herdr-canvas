@@ -26,6 +26,22 @@ export function loadSceneLibs() {
   return library;
 }
 
+/** Read a scene file; throws a readable error unless it holds a JSON object. */
+export async function readManifest(src) {
+  const response = await fetch(src, {cache: "no-store"});
+  if (!response.ok) throw new Error(`could not read manifest ${src} (${response.status})`);
+  let manifest;
+  try {
+    manifest = await response.json();
+  } catch (error) {
+    throw new Error(`manifest ${src} is not valid JSON`);
+  }
+  if (manifest === null || typeof manifest !== "object" || Array.isArray(manifest)) {
+    throw new Error(`manifest ${src} must be a JSON object`);
+  }
+  return manifest;
+}
+
 /**
  * Fetch ``url`` as an ArrayBuffer and report ``onProgress(fraction)``; the
  * fraction is null while the size is unknown.

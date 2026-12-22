@@ -1,7 +1,8 @@
 // The features of canvas-scene, one class per file, in the order they are called.
 //
 // Static members: ``id``; optional: ``keys`` and ``partKeys`` (config keys and their types,
-// for checkSchema), ``problem(scene)`` (problem text or null). The constructor gets the
+// for checkSchema), ``problem(scene, partsProblem)`` (problem text or null; the second is
+// the check of a part list). The constructor gets the
 // CanvasScene. Optional methods: ``configure(scene)`` (each config change), ``tools()``
 // (toolbar entries, see scene-tools.js), ``partsChanged()``, ``frame()`` (before each
 // drawing), ``click(picked, event)`` (a click on the view while one of its ``use`` tools is
@@ -31,9 +32,9 @@ export function featureKeys(which = "keys") {
 }
 
 /** The first problem a feature finds in ``scene``, or null. */
-export function featureProblem(scene) {
+export function featureProblem(scene, partsProblem) {
   for (const feature of FEATURES) {
-    const problem = feature.problem ? feature.problem(scene) : null;
+    const problem = feature.problem ? feature.problem(scene, partsProblem) : null;
     if (problem) return problem;
   }
   return null;
