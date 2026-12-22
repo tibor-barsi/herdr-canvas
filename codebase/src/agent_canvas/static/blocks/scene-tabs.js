@@ -15,6 +15,7 @@ function viewProblem(scene, view) {
   const problem = checkSchema(view, {
     name: "string!", distance: "number", hide: "array", see_through: "array", section: "object",
     explode: "number", labels: "boolean", perspective: "boolean", joints: "object",
+    result: "string", exaggerate: "boolean",
   });
   if (problem) return problem.replace("config key", "key");
   if (view.from !== undefined && !(isPoint(view.from) && view.from.some(Boolean))) {
@@ -23,6 +24,10 @@ function viewProblem(scene, view) {
   if (view.target !== undefined && !isPoint(view.target)) return '"target" must be three numbers';
   if (view.distance <= 0) return '"distance" must be above 0';
   if (view.explode < 0 || view.explode > 1) return '"explode" must be between 0 and 1';
+  const results = (scene.results || []).map((result) => result?.name);
+  if (view.result !== undefined && ![...results, "none"].includes(view.result)) {
+    return `no result is called "${view.result}"`;
+  }
   if (view.section) {
     const bad = checkSchema(view.section, {axis: "x|y|z!", value: "number!", flip: "boolean"});
     if (bad) return `section: ${bad.replace("config key", "key")}`;

@@ -406,6 +406,23 @@ export class CanvasScene extends CanvasBlock {
     return this.isFull && !this.state.listFolded ? this.sideBox.offsetWidth + 12 : 0;
   }
 
+  // The same on the left: the colour scale of a result.
+  get coveredLeft() {
+    return this.isFull ? this.feature("results")?.cardWidth || 0 : 0;
+  }
+
+  // Pixels from the middle of the view to the middle of its free part.
+  get freeMiddle() {
+    return (this.coveredLeft - this.covered) / 2;
+  }
+
+  // Another part of the view is free now: keep the model in its middle.
+  freeAreaChanged() {
+    this.shapeCamera();
+    if (this.autoFit) this.fitInitial();
+    this.draw();
+  }
+
   foldList(folded) {
     this.state.listFolded = folded;
     this.viewWrapper.classList.toggle("list-folded", folded);
@@ -455,12 +472,12 @@ export class CanvasScene extends CanvasBlock {
   // that the lens sees at the orbit target.
   shapeCamera() {
     this.lens.aspect = this.aspect || 1;
-    // Move the picture to the middle of the part of the view that the list leaves free.
+    // Move the picture to the middle of the part of the view that list and scale leave free.
     const width = this.viewer.clientWidth;
     const height = this.viewer.clientHeight;
     for (const camera of [this.lens, this.flat]) {
-      if (this.covered && width && height) {
-        camera.setViewOffset(width, height, this.covered / 2, 0, width, height);
+      if (this.freeMiddle && width && height) {
+        camera.setViewOffset(width, height, -this.freeMiddle, 0, width, height);
       } else camera.clearViewOffset();
     }
     this.lens.updateProjectionMatrix();
@@ -935,7 +952,9 @@ export class CanvasScene extends CanvasBlock {
       i & 4 ? box.max.z : box.min.z));
     const dir = direction.clone().normalize();
     let distance = radius * 3;
-    const hidden = this.covered / (this.viewer.clientWidth || 1); // share of the width
+    const width = this.viewer.clientWidth || 1;
+    const middle = (2 * this.freeMiddle) / width; // of the free part, from -1 to 1
+    const share = 1 - (this.covered + this.coveredLeft) / width;
     for (let step = 0; step < 8; step++) {
       this.lens.position.copy(centre).addScaledVector(dir, distance);
       this.lens.lookAt(centre);
@@ -943,7 +962,7 @@ export class CanvasScene extends CanvasBlock {
       const half = Math.max(...corners.map(
         (c) => {
           const p = c.clone().project(this.lens);
-          return Math.max(Math.abs(p.x + hidden) / (1 - hidden), Math.abs(p.y));
+          return Math.max(Math.abs(p.x - middle) / share, Math.abs(p.y));
         }));
       const ratio = half / FILL;
       if (Math.abs(ratio - 1) < 0.01) break;
@@ -1293,9 +1312,10 @@ export class CanvasScene extends CanvasBlock {
 
   // The keyboard's click: the active tool or mark mode acts at the middle of the free view.
   pickCentre() {
-    if (!this.state.marking && !this.state.tool && !this.pointing) return;
+    if (!this.state.marking && !this.state.tool && !this.pointing
+      && !this.features.some((f) => f.probing)) return;
     const rect = this.canvas.getBoundingClientRect();
-    const x = (rect.width - this.covered) / 2;
+    const x = rect.width / 2 + this.freeMiddle;
     this.cross.hidden = false;
     this.cross.style.left = `${x}px`;
     this.clicked({clientX: rect.left + x, clientY: rect.top + rect.height / 2});
@@ -1306,7 +1326,7 @@ export class CanvasScene extends CanvasBlock {
       this.markAt(event);
       return;
     }
-    const feature = this.activeFeature;
+    const feature = this.activeFeature || this.features.find((f) => f.probing);
     if (feature && feature.click) feature.click(this.pick(event), event);
   }
 
@@ -1456,7 +1476,7 @@ export class CanvasScene extends CanvasBlock {
   controlBoxes() {
     const nodes = this.viewWrapper.querySelectorAll(
       ".scene.full .bar, .scene.full .scene-side, .scene.full .size-note, .view-tabs, .scene-panel, "
-      + ".axis-cross, .viewer > .enlarge, [data-over]");
+      + ".axis-cross, .viewer > .enlarge, .result-card, .result-max > *, .result-tip, .bed-note");
     return [...nodes].filter((node) => node.checkVisibility()).map((node) => {
       const {left, top, width, height} = node.getBoundingClientRect();
       return {left, top, width, height, radius: parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0};

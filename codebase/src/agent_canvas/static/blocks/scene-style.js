@@ -174,6 +174,45 @@ const CSS = `
   border: 1px solid var(--ac-border); border-radius: 10px; box-shadow: 0 2px 10px rgb(0 0 0 / .18);
 }
 .scene.full .view-tabs[hidden] { display: none; }
+
+/* calculated results (SCN-20) and print bed (SCN-21) */
+.result-tools button[hidden] { display: none; }
+.result-tools select { font: inherit; font-size: 13px; max-width: 11em; color: var(--ac-fg);
+  background: var(--ac-subtle); border: 1px solid var(--ac-border); border-radius: 6px; }
+.result-card {
+  position: absolute; z-index: 1; left: 8px; top: 8px; width: 180px; max-height: calc(100% - 60px);
+  overflow: auto; padding: 8px 10px; font-size: 12px; line-height: 1.3; color: var(--ac-fg);
+  background: var(--ac-surface); border: 1px solid var(--ac-border); border-radius: 10px;
+}
+.scene.full .result-card { left: 14px; }
+/* a bar group whose only button is hidden takes no room */
+.scene.full .bar-use .feature-tools:not(:has(> :not([hidden]))) { display: none; }
+.result-card[hidden], .result-max[hidden], .result-tip[hidden], .bed-note[hidden] { display: none; }
+.result-card p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.result-title { font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+.result-scale { position: relative; height: clamp(90px, 30vh, 220px); margin: 10px 0 8px; }
+.result-bar { width: 18px; height: 100%; }
+.result-tick { position: absolute; left: 26px; transform: translateY(50%); white-space: nowrap; }
+.result-tick::before { content: ""; position: absolute; left: -8px; top: 50%; width: 5px;
+  border-top: 1px solid var(--ac-fg); }
+.result-card .result-largest, .result-card .result-factor { font-weight: 600; }
+.result-note { color: var(--ac-muted); }
+.result-problem { color: var(--ac-danger); }
+.result-max { position: absolute; width: 0; height: 0; pointer-events: none; }
+.result-max .dot { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px;
+  border-radius: 50%; background: #d93025; border: 2px solid #fff; box-shadow: 0 0 0 1px #000; }
+.result-max span:last-child, .result-tip {
+  position: absolute; white-space: nowrap; padding: 1px 6px; font-size: 12px; color: var(--ac-fg);
+  background: var(--ac-surface); border: 1px solid var(--ac-border); border-radius: 6px;
+}
+.result-max span:last-child { left: 8px; bottom: 6px; }
+.result-tip { transform: translate(12px, 8px); pointer-events: none; font-weight: 600; }
+.bed-note {
+  position: absolute; left: 8px; bottom: 34px; max-width: 45%; padding: 2px 8px; font-size: 12px;
+  color: var(--ac-danger); background: var(--ac-surface); border: 1px solid var(--ac-danger);
+  border-radius: 8px; pointer-events: none;
+}
+.scene.full .bed-note { left: 104px; bottom: 44px; max-width: 28%; }
 `;
 
 export const sceneSheet = new CSSStyleSheet();

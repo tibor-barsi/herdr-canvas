@@ -162,7 +162,7 @@ export class SceneLabels {
   controls() {
     const base = this.layer.getBoundingClientRect();
     const nodes = this.view.viewWrapper.querySelectorAll(
-      ".bar, .view-tabs, .enlarge, .axis-cross, .size-note");
+      ".bar, .view-tabs, .enlarge, .axis-cross, .size-note, .scene-panel, .result-card, .bed-note");
     return [...nodes].map((node) => node.getBoundingClientRect())
       .filter((r) => r.width && r.height)
       .map((r) => ({x: r.x - base.x, y: r.y - base.y, w: r.width, h: r.height}));

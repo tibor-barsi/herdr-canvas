@@ -342,6 +342,13 @@
     sendPrivate({type: "open-file", path});
   }
 
+  // Ask the shell to save a plate file (.3mf) of the session folder, after the owner's
+  // click on a block's button: the sandboxed page itself may not start a download (SCN-21).
+  function downloadFile(path) {
+    if (mode.on || typeof path !== "string" || clickRefusal(null)) return;
+    sendPrivate({type: "download", path});
+  }
+
   // The shell hands over the stored items of this page (5.16): keep them for cards
   // that appear later and tell the cards that are here.
   function setAnswerItems(message) {
@@ -404,7 +411,7 @@
 
   window.agentCanvas = {
     report, emit, blockEvent, blockAction, runPageAudit, blocked, finderReady: false,
-    answer, tick, copy, copyText, openFile, answerItems: undefined, sessionFolder: undefined,
+    answer, tick, copy, copyText, openFile, downloadFile, answerItems: undefined, sessionFolder: undefined,
   };
 
   // @medv/finder gives a short unique CSS selector (FB-05). It is loaded next
