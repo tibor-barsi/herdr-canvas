@@ -83,6 +83,7 @@ const CSS = `
 .scene.full .bar-view { gap: 4px; }
 .scene.full .bar-view .group, .scene.full .bar-view .feature-tools:not(:empty) { display: contents; }
 .scene.full .bar-view > * + * .group-label { margin-left: 8px; }
+.with-label { display: flex; gap: 6px; align-items: center; } /* never at the end of a row alone */
 .scene.full .bar-view { top: 12px; right: 298px; max-width: calc(100% - 330px); }
 .scene.full.list-folded .bar-view { right: 160px; max-width: calc(100% - 180px); }
 /* an enlarged small view keeps its way back at the upper left */

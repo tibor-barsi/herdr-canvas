@@ -155,7 +155,8 @@ export class SceneResults {
       onclick: () => this.toggleExaggerate(),
     }, "Exaggerate");
     this.controls = h("span", {class: "group result-tools"},
-      h("span", {class: "group-label"}, "Results"), this.select, this.exaggerate);
+      h("span", {class: "with-label"}, h("span", {class: "group-label"}, "Results"), this.select),
+      this.exaggerate);
     this.card = h("div", {class: "result-card", role: "group", "aria-label": "Colour scale", hidden: true});
     this.marker = h("div", {class: "result-max", hidden: true}, h("span", {class: "dot"}), h("span"));
     this.tip = h("div", {class: "result-tip", role: "status", hidden: true});

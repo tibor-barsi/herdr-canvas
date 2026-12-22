@@ -133,6 +133,11 @@ def test_scn_10_all_controls_stay_clear_of_each_other(owner, make, size) -> None
             name = f"together-{size[0]}-{index}.png"
             owner.page.screenshot(path=str(Path(folder) / name))
         assert overlaps(owner) == [], view["name"]
+        assert run(
+            owner,
+            "return [...el.shadowRoot.querySelectorAll('.with-label')].every((n) =>"
+            " Math.abs(n.firstChild.getBoundingClientRect().top - n.lastChild.getBoundingClientRect().top) < 12);",
+        )
     run(owner, "el.shadowRoot.querySelector('.bar-use').style.left = '90%';")
     assert overlaps(owner)  # the check itself sees a bar that is out of place
 

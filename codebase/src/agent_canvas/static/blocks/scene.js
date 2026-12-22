@@ -345,7 +345,8 @@ export class CanvasScene extends CanvasBlock {
     this.sectionExtra = h("span", {class: "section-extra", hidden: true},
       this.sectionSlider, this.sectionValue, this.flipButton);
     this.sectionBox = h("div", {class: "group", role: "group", "aria-label": "Section plane"},
-      h("span", {class: "group-label"}, "Section"), ...axes, this.sectionExtra);
+      h("span", {class: "with-label"}, h("span", {class: "group-label"}, "Section"), axes[0]),
+      ...axes.slice(1), this.sectionExtra);
     this.markToggle = button("Mark", () => this.setMarking(!this.state.marking), {
       class: "mark-toggle", "aria-pressed": "false",
     });
