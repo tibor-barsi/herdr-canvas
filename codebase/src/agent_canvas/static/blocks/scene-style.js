@@ -79,6 +79,10 @@ const CSS = `
   border: 1px solid var(--ac-border); border-radius: 10px; box-shadow: 0 2px 10px rgb(0 0 0 / .18);
 }
 .scene.full .bar { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding: 6px 10px; }
+/* the groups of the upper bar share its rows, so that these are filled */
+.scene.full .bar-view { gap: 4px; }
+.scene.full .bar-view .group, .scene.full .bar-view .feature-tools:not(:empty) { display: contents; }
+.scene.full .bar-view > * + * .group-label { margin-left: 8px; }
 .scene.full .bar-view { top: 12px; right: 298px; max-width: calc(100% - 330px); }
 .scene.full.list-folded .bar-view { right: 160px; max-width: calc(100% - 180px); }
 /* an enlarged small view keeps its way back at the upper left */
@@ -100,7 +104,7 @@ const CSS = `
 .scene { color-scheme: light dark; }
 .scene:not(.full) .viewer canvas:focus-visible { outline: 2px solid var(--ac-accent); outline-offset: -2px; }
 .scene.full .viewer canvas:focus-visible { outline: none; } /* the full view has the keys anyway */
-.pick-cross { position: absolute; top: 50%; width: 0; height: 0; pointer-events: none; }
+.pick-cross { position: absolute; width: 0; height: 0; pointer-events: none; }
 .pick-cross::before, .pick-cross::after {
   content: ""; position: absolute; background: var(--ac-accent);
 }
@@ -213,6 +217,41 @@ const CSS = `
   border-radius: 8px; pointer-events: none;
 }
 .scene.full .bed-note { left: 104px; bottom: 44px; max-width: 28%; }
+
+/* part data and measuring (SCN-15, SCN-16) */
+.select-card {
+  position: absolute; left: 8px; bottom: 8px; z-index: 1; display: grid;
+  grid-template-columns: auto auto; gap: 2px 10px; max-width: 320px; padding: 8px 12px;
+  font-size: 13px; color: var(--ac-fg); background: var(--ac-surface);
+  border: 1px solid var(--ac-border); border-radius: 10px; box-shadow: 0 2px 10px rgb(0 0 0 / .18);
+}
+.select-card[hidden] { display: none; }
+.select-card strong { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.scene.full .select-card { left: calc(14px + var(--free-left, 0px)); bottom: 104px; }
+.part-row.selected { background: color-mix(in srgb, var(--ac-accent) 22%, transparent); }
+.scene .pick-name { all: unset; display: block; width: 100%; cursor: pointer; }
+.scene .pick-name:focus-visible { outline: 2px solid var(--ac-accent); }
+.measure-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.measure-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.measure-line, .measure-aside { stroke: var(--ac-accent); stroke-width: 2; }
+.measure-aside { stroke-width: 1.2; stroke-dasharray: 4 3; }
+.measure-end { fill: var(--ac-accent); }
+.measure-ring { fill: none; stroke: var(--ac-accent); stroke-width: 2; }
+.measure-snap { fill: none; stroke: var(--ac-accent); stroke-width: 2; }
+.measure-snap[data-snap="surface"] { fill: var(--ac-accent); }
+.measure-label, .measure-hint {
+  position: absolute; white-space: pre; text-align: center; border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.measure-label {
+  transform: translate(-50%, -50%); padding: 3px 8px; font-size: 12px;
+  color: var(--ac-accent-fg); background: var(--ac-accent);
+}
+.measure-label div:first-child { font-size: 14px; font-weight: 650; }
+.measure-hint {
+  transform: translate(12px, 12px); padding: 1px 6px; font-size: 12px; color: var(--ac-fg);
+  background: var(--ac-surface); border: 1px solid var(--ac-border);
+}
 `;
 
 export const sceneSheet = new CSSStyleSheet();

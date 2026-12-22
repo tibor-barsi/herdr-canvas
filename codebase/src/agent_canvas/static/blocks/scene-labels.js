@@ -1,6 +1,6 @@
 // Labels of canvas-scene (SCN-13): small boxes over the view, each with a lead line to a
 // point of the model. The boxes stand left and right of the model, never on each other or
-// on a toolbar; ``paint`` draws the same into the block's snapshot. On unless the owner
+// on a toolbar. On unless the owner
 // (``state.labels``) or a prepared view switches them off.
 import { checkSchema, h } from "./base.js";
 import { isNamed, kindOf } from "./scene-names.js";
@@ -162,7 +162,8 @@ export class SceneLabels {
   controls() {
     const base = this.layer.getBoundingClientRect();
     const nodes = this.view.viewWrapper.querySelectorAll(
-      ".bar, .view-tabs, .enlarge, .axis-cross, .size-note, .scene-panel, .result-card, .bed-note");
+      ".bar, .view-tabs, .enlarge, .axis-cross, .size-note, .scene-panel, .result-card, "
+      + ".bed-note, .select-card");
     return [...nodes].map((node) => node.getBoundingClientRect())
       .filter((r) => r.width && r.height)
       .map((r) => ({x: r.x - base.x, y: r.y - base.y, w: r.width, h: r.height}));
@@ -184,7 +185,7 @@ export class SceneLabels {
     const span = (values) => (values.length ? [Math.min(...values), Math.max(...values)] : [0, 0]);
     const [left, right] = span(corners.map((c) => c.x));
     const [top, bottom] = span(corners.map((c) => c.y));
-    const free = width - view.covered;
+    const free = view.free;
     view.feature("tabs").place(); // the tab bar moves with the view bar
     const taken = this.controls();
     for (const item of this.items) {
@@ -219,7 +220,7 @@ export class SceneLabels {
     if (!item.side || Math.abs(at.x - middle) > SIDE_HOLD) item.side = at.x < middle ? -1 : 1;
     const y = at.y - h / 2 + (at.y - (model.top + model.bottom) / 2) * 0.25;
     for (const side of [item.side, -item.side]) {
-      const fit = (x) => Math.max(SPACE, Math.min(x, model.free - w - SPACE));
+      const fit = (x) => Math.max(model.free.left + SPACE, Math.min(x, model.free.right - w - SPACE));
       // Beside the model; in a close-up, where that is far away, beside the point itself.
       let x = fit(side < 0 ? model.left - GAP - w : model.right + GAP);
       if ((side < 0 ? at.x - x - w : x - at.x) > FAR) x = fit(at.x + (side < 0 ? -REACH - w : REACH));
@@ -250,44 +251,6 @@ export class SceneLabels {
     line.setAttribute("y1", item.end.y);
     line.setAttribute("x2", point.x);
     line.setAttribute("y2", point.y);
-  }
-
-  /** Draw the labels as they are on screen into ``context`` (CSS pixels of the view). */
-  paint(context) {
-    if (this.layer.hidden) return;
-    for (const {box, point, rect, end, behind, text} of this.items) {
-      if (!point) continue;
-      const style = getComputedStyle(box);
-      const lead = getComputedStyle(this.svg.querySelector("line"));
-      context.save();
-      context.globalAlpha = behind ? 0.4 : 1;
-      context.strokeStyle = context.fillStyle = lead.stroke;
-      context.lineWidth = 1.5;
-      context.beginPath();
-      context.arc(point.x, point.y, 4, 0, 2 * Math.PI);
-      context.fill();
-      if (rect) {
-        context.beginPath();
-        context.moveTo(end.x, end.y);
-        context.lineTo(point.x, point.y);
-        context.stroke();
-        context.globalAlpha = 1;
-        context.fillStyle = style.backgroundColor;
-        context.strokeStyle = style.borderTopColor;
-        context.lineWidth = 1;
-        context.setLineDash(behind ? [3, 3] : []);
-        context.beginPath();
-        context.roundRect(rect.x + 0.5, rect.y + 0.5, rect.w - 1, rect.h - 1,
-          parseFloat(style.borderTopLeftRadius));
-        context.fill();
-        context.stroke();
-        context.fillStyle = style.color;
-        context.font = `${style.fontSize} ${style.fontFamily}`;
-        context.textBaseline = "middle";
-        context.fillText(text, rect.x + parseFloat(style.paddingLeft) + 1, rect.y + rect.h / 2);
-      }
-      context.restore();
-    }
   }
 
   capture() {

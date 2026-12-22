@@ -248,7 +248,7 @@ export class SceneTabs {
     Object.assign(this.bar.style, {
       left: `${left}px`,
       top: under ? `${viewBar.bottom - base.top + 8}px` : "12px",
-      maxWidth: `${under ? view.viewer.clientWidth - view.covered - left - 12 : beside}px`,
+      maxWidth: `${under ? view.free.right - left - 12 : beside}px`,
     });
   }
 

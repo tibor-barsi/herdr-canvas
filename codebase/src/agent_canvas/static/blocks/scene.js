@@ -7,7 +7,10 @@ import { markSprite, round } from "./model.js";
 import { FEATURES, featureKeys, featureProblem } from "./scene-features.js";
 import { PartList } from "./scene-list.js";
 import { isNamed, kindOf } from "./scene-names.js";
-import { fetchBytes, loadSceneLibs, parseFile, disposeObject, extensionOf } from "./scene-load.js";
+import {
+  fetchBytes, loadSceneLibs, parseFile, disposeObject, extensionOf, isClosed,
+} from "./scene-load.js";
+import { paintShapes } from "./scene-paint.js";
 import { sceneSheet } from "./scene-style.js";
 import { SceneTools } from "./scene-tools.js";
 import { sheet } from "./style.js";
@@ -47,36 +50,6 @@ const stem = (src) => {
 
 const lighten = (rgb) => [rgb.r, rgb.g, rgb.b].map((c) => c + (1 - c) * CAP_LIGHTEN);
 const noRaycast = () => {};
-
-// True when every edge of the mesh is shared by an even number of triangles, so the
-// surface encloses a volume whose cut can be filled. Vertices are matched by position
-// (STL and STEP meshes repeat them per facet or face), rounded to a millionth of the size.
-function isClosed(geometry) {
-  const position = geometry.attributes.position;
-  geometry.computeBoundingSphere();
-  const step = (geometry.boundingSphere.radius || 1) * 1e-6;
-  const ids = new Map();
-  const vertex = new Uint32Array(position.count);
-  for (let i = 0; i < position.count; i++) {
-    const key = [position.getX(i), position.getY(i), position.getZ(i)]
-      .map((v) => Math.round(v / step)).join(",");
-    if (!ids.has(key)) ids.set(key, ids.size);
-    vertex[i] = ids.get(key);
-  }
-  const index = geometry.index ? geometry.index.array : null;
-  const count = index ? index.length : position.count;
-  const open = new Set();
-  for (let t = 0; t + 2 < count; t += 3) {
-    for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
-      const p = vertex[index ? index[t + a] : t + a];
-      const q = vertex[index ? index[t + b] : t + b];
-      const edge = Math.min(p, q) * ids.size + Math.max(p, q);
-      if (open.has(edge)) open.delete(edge);
-      else open.add(edge);
-    }
-  }
-  return open.size === 0;
-}
 
 // A small repeating tile of one diagonal line (white elsewhere), multiplied with the cap colour.
 function hatchTexture(THREE) {
@@ -401,26 +374,30 @@ export class CanvasScene extends CanvasBlock {
     this.draw();
   }
 
-  // Width that the open parts list covers on the right of the full view, in pixels.
-  get covered() {
-    return this.isFull && !this.state.listFolded ? this.sideBox.offsetWidth + 12 : 0;
-  }
-
-  // The same on the left: the colour scale of a result.
-  get coveredLeft() {
-    return this.isFull ? this.feature("results")?.cardWidth || 0 : 0;
+  // The part of the view that bars, tabs, parts list and colour scale leave free, in pixels.
+  get free() {
+    const {clientWidth: right, clientHeight: bottom} = this.viewer;
+    const free = {left: 0, top: 0, right, bottom};
+    if (!this.isFull) return free;
+    const base = this.viewer.getBoundingClientRect();
+    const box = (selector) => {
+      const r = this.viewWrapper.querySelector(selector).getBoundingClientRect();
+      return r.width ? {left: r.left - base.left, right: r.right - base.left,
+        top: r.top - base.top, bottom: r.bottom - base.top} : null;
+    };
+    free.top = Math.max(0, ...[".bar-view", ".view-tabs"].map((bar) => box(bar)?.bottom ?? 0));
+    free.bottom = box(".bar-use")?.top ?? bottom;
+    free.left = box(".result-card")?.right ?? 0;
+    if (!this.state.listFolded) free.right = box(".scene-side")?.left ?? right;
+    // A window too small for that keeps the whole view.
+    const small = free.right - free.left < 160 || free.bottom - free.top < 160;
+    return small ? {left: 0, top: 0, right, bottom} : free;
   }
 
   // Pixels from the middle of the view to the middle of its free part.
   get freeMiddle() {
-    return (this.coveredLeft - this.covered) / 2;
-  }
-
-  // Another part of the view is free now: keep the model in its middle.
-  freeAreaChanged() {
-    this.shapeCamera();
-    if (this.autoFit) this.fitInitial();
-    this.draw();
+    const {left, top, right, bottom} = this.free;
+    return [(left + right - this.viewer.clientWidth) / 2, (top + bottom - this.viewer.clientHeight) / 2];
   }
 
   foldList(folded) {
@@ -472,12 +449,15 @@ export class CanvasScene extends CanvasBlock {
   // that the lens sees at the orbit target.
   shapeCamera() {
     this.lens.aspect = this.aspect || 1;
-    // Move the picture to the middle of the part of the view that list and scale leave free.
+    // Move the picture to the middle of the part of the view that stays free.
     const width = this.viewer.clientWidth;
     const height = this.viewer.clientHeight;
+    const [x, y] = this.freeMiddle;
+    this.shaped = `${x} ${y}`;
+    this.viewer.style.setProperty("--free-left", `${this.free.left}px`);
     for (const camera of [this.lens, this.flat]) {
-      if (this.freeMiddle && width && height) {
-        camera.setViewOffset(width, height, -this.freeMiddle, 0, width, height);
+      if ((x || y) && width && height) {
+        camera.setViewOffset(width, height, -x, -y, width, height);
       } else camera.clearViewOffset();
     }
     this.lens.updateProjectionMatrix();
@@ -952,9 +932,11 @@ export class CanvasScene extends CanvasBlock {
       i & 4 ? box.max.z : box.min.z));
     const dir = direction.clone().normalize();
     let distance = radius * 3;
-    const width = this.viewer.clientWidth || 1;
-    const middle = (2 * this.freeMiddle) / width; // of the free part, from -1 to 1
-    const share = 1 - (this.covered + this.coveredLeft) / width;
+    const size = [this.viewer.clientWidth || 1, this.viewer.clientHeight || 1];
+    const {left, top, right, bottom} = this.free;
+    const [x, y] = this.freeMiddle.map((v, i) => (2 * v) / size[i]); // from -1 to 1
+    const wide = (right - left) / size[0] || 1;
+    const high = (bottom - top) / size[1] || 1;
     for (let step = 0; step < 8; step++) {
       this.lens.position.copy(centre).addScaledVector(dir, distance);
       this.lens.lookAt(centre);
@@ -962,7 +944,7 @@ export class CanvasScene extends CanvasBlock {
       const half = Math.max(...corners.map(
         (c) => {
           const p = c.clone().project(this.lens);
-          return Math.max(Math.abs(p.x - middle) / share, Math.abs(p.y));
+          return Math.max(Math.abs(p.x - x) / wide, Math.abs(p.y + y) / high);
         }));
       const ratio = half / FILL;
       if (Math.abs(ratio - 1) < 0.01) break;
@@ -1110,6 +1092,11 @@ export class CanvasScene extends CanvasBlock {
   draw() {
     if (!this.renderer) return;
     for (const feature of this.features) if (feature.frame) feature.frame();
+    if (this.shaped !== this.freeMiddle.join(" ")) { // a bar or the scale came, went or grew
+      this.shapeCamera();
+      if (this.autoFit && this.initialBox()) this.fitInitial();
+      for (const feature of this.features) if (feature.frame) feature.frame();
+    }
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -1315,10 +1302,10 @@ export class CanvasScene extends CanvasBlock {
     if (!this.state.marking && !this.state.tool && !this.pointing
       && !this.features.some((f) => f.probing)) return;
     const rect = this.canvas.getBoundingClientRect();
-    const x = rect.width / 2 + this.freeMiddle;
+    const [x, y] = this.freeMiddle.map((v, i) => v + [rect.width, rect.height][i] / 2);
     this.cross.hidden = false;
-    this.cross.style.left = `${x}px`;
-    this.clicked({clientX: rect.left + x, clientY: rect.top + rect.height / 2});
+    Object.assign(this.cross.style, {left: `${x}px`, top: `${y}px`});
+    this.clicked({clientX: rect.left + x, clientY: rect.top + y});
   }
 
   clicked(event) {
@@ -1468,7 +1455,9 @@ export class CanvasScene extends CanvasBlock {
     const context = image.getContext("2d");
     context.drawImage(this.canvas, 0, 0);
     context.scale(image.width / rect.width, image.height / rect.height);
-    for (const feature of this.features) if (feature.paint) feature.paint(context);
+    for (const svg of this.viewer.querySelectorAll(".scene-labels svg, .measure-layer svg")) {
+      paintShapes(context, svg);
+    }
     return {image, rect, keep: this.controlBoxes()};
   }
 
@@ -1476,7 +1465,8 @@ export class CanvasScene extends CanvasBlock {
   controlBoxes() {
     const nodes = this.viewWrapper.querySelectorAll(
       ".scene.full .bar, .scene.full .scene-side, .scene.full .size-note, .view-tabs, .scene-panel, "
-      + ".axis-cross, .viewer > .enlarge, .result-card, .result-max > *, .result-tip, .bed-note");
+      + ".axis-cross, .viewer > .enlarge, .result-card, .result-max > *, .result-tip, .bed-note, "
+      + ".scene-label, .measure-label, .measure-hint, .select-card");
     return [...nodes].filter((node) => node.checkVisibility()).map((node) => {
       const {left, top, width, height} = node.getBoundingClientRect();
       return {left, top, width, height, radius: parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0};

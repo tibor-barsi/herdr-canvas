@@ -2,14 +2,15 @@
 //
 // Static members: ``id``; optional: ``keys`` and ``partKeys`` (config keys and their types,
 // for checkSchema), ``problem(scene)`` (problem text or null). The constructor gets the
-// CanvasScene. Optional methods: ``configure(scene)`` (each config change), ``tools()``
-// (toolbar entries, see scene-tools.js), ``partsChanged()``, ``frame()`` (before each
-// drawing), ``click(picked, event)`` (a click on the view while one of its ``use`` tools is
-// active; true when used), ``hover(event)`` (the pointer moves while its tool is active),
-// ``key(name, argument)`` (a key ``scene.NAME[:ARGUMENT]``; true when used), ``capture()`` and ``restore(saved)`` (its share of a prepared
-// view), ``paint(context)`` (its share of the snapshot, in CSS pixels) and ``dispose()``.
-// ``names()`` gives ``[where, name]`` of the parts a feature names; they are checked once all
-// parts are loaded.
+// CanvasScene. Optional methods:
+// ``configure(scene)``: each config change; ``partsChanged()``; ``frame()``: before each drawing
+// ``tools()``: toolbar entries, see scene-tools.js
+// ``click(picked, event)``: a click on the view while one of its ``use`` tools is active; true
+//   when used; ``hover(event)``: the pointer moves while its tool is active
+// ``key(name, argument)``: a key ``scene.NAME[:ARGUMENT]``; true when used
+// ``capture()``, ``restore(saved)``: its share of a prepared view
+// ``names()``: ``[where, name]`` of the parts it names, checked once all parts are loaded
+// ``dispose()``
 import { SceneBed } from "./scene-bed.js";
 import { SceneChange } from "./scene-change.js";
 import { SceneExplode } from "./scene-explode.js";

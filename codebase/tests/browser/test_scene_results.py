@@ -140,7 +140,7 @@ def test_scn_20_enter_reads_the_value_at_the_centre_cross(owner, make) -> None: 
     x, y = run(
         owner,
         "const r = el.canvas.getBoundingClientRect(), ray = new el.THREE.Raycaster();"
-        " ray.setFromCamera(new el.THREE.Vector2(-el.covered / r.width, 0), el.camera);"
+        " ray.setFromCamera(new el.THREE.Vector2(2 * el.freeMiddle[0] / r.width, -2 * el.freeMiddle[1] / r.height), el.camera);"
         " const t = (10 - ray.ray.origin.z) / ray.ray.direction.z;"
         " return ray.ray.at(t, new el.THREE.Vector3()).toArray().slice(0, 2);",
     )

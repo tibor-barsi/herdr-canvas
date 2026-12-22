@@ -51,6 +51,7 @@ NOT_MESSAGES = {
     "blocks/scene-bed.js": {"button"},
     "blocks/scene-list.js": {"button", "checkbox", "color", "range"},
     "blocks/scene-results.js": {"button"},
+    "blocks/scene-select.js": {"button"},
     "blocks/scene-tools.js": {"button"},
     "blocks/scene.js": {"button", "range"},
     "blocks/source.js": {"button", "text"},

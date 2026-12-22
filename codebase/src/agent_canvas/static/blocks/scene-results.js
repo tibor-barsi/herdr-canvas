@@ -305,7 +305,7 @@ export class SceneResults {
     }
     if (problem || !data) {
       this.clear();
-      this.showCard(Boolean(problem));
+      this.card.hidden = !problem;
       if (problem) {
         this.report(def, problem);
         this.card.replaceChildren(h("p", {class: "result-problem"}, `${def.name}: ${problem}`));
@@ -338,18 +338,6 @@ export class SceneResults {
     if (unknown) this.report(def, unknown);
     this.deform(this.choice.exaggerate && data.moved ? this.factor(data) : null);
     this.writeCard(def, data, low, high, unknown);
-  }
-
-  // Pixels that the scale covers on the left of the full view.
-  get cardWidth() {
-    return this.card.hidden ? 0 : this.card.offsetWidth + 14;
-  }
-
-  showCard(on) {
-    if (this.card.hidden !== on) return;
-    this.card.hidden = !on;
-    this.placeCard();
-    this.view.freeAreaChanged();
   }
 
   // In the full view the scale stands under the bars that reach over it.
@@ -472,7 +460,7 @@ export class SceneResults {
       data.note ? line(data.note, "result-note") : null,
     ];
     this.card.replaceChildren(...lines.filter(Boolean));
-    this.showCard(true);
+    this.card.hidden = false;
     this.marker.lastChild.textContent = `${beside(data.largest, def.limit)}${unit}`;
   }
 

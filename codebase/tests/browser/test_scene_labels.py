@@ -190,21 +190,24 @@ def test_scn_13_a_scene_without_labels_has_no_switch_and_a_small_one_shows_them(
     picture(owner, "labels-small.png")
 
 
-def test_scn_13_the_labels_are_in_the_snapshot(owner, make) -> None:  # noqa: ANN001
+def test_scn_13_the_lead_lines_are_in_the_snapshot(owner, make) -> None:  # noqa: ANN001
     make(scene_page(PARTS, full=True, labels=LABELS), files=FILES)
     wait_scene(owner)
-    box = seen(owner)["front face"]["box"]
-    at = [box["x"] + 4, box["y"] + box["h"] / 2]
+    at = run(
+        owner,
+        "const {end, point} = el.feature('labels').items[0];"
+        " return [end.x + (point.x - end.x) / 4, end.y + (point.y - end.y) / 4];",
+    )
     pixel = (
         "return el.snapshot().then(({image, rect}) => { const k = image.width / rect.width;"
         " const c = document.createElement('canvas'); c.width = image.width; c.height = image.height;"
         " c.getContext('2d').drawImage(image, 0, 0);"
         " return [...c.getContext('2d').getImageData(arg[0] * k, arg[1] * k, 1, 1).data]; });"
     )
-    assert near(run(owner, pixel, at), (255, 255, 255), 2)
+    assert near(run(owner, pixel, at)[:3], (31, 35, 40), 60)
     shadow(owner, "canvas").focus()
     owner.page.keyboard.press("t")
-    assert not near(run(owner, pixel, at), (255, 255, 255), 2)
+    assert not near(run(owner, pixel, at)[:3], (31, 35, 40), 60)
 
 
 def test_scn_13_the_labels_are_in_a_look(owner, make) -> None:  # noqa: ANN001
@@ -251,18 +254,14 @@ def test_scn_13_a_bad_label_gives_one_clear_problem(owner, make, case) -> None: 
 
 
 def test_scn_13_in_a_close_up_the_boxes_stay_near_their_points(owner, make) -> None:  # noqa: ANN001
-    labels = [
-        {"text": "corner", "at": [60, 40, 10]},
-        {"text": "edge", "at": [30, 40, 10]},
-    ]
+    owner.page.set_viewport_size({"width": 1700, "height": 900})
+    labels = [{"text": "middle", "at": [35, 25, 10]}]
     make(scene_page(PARTS, full=True, labels=labels), files=FILES)
     wait_scene(owner)
-    lengths = run(
+    length = run(
         owner,
-        "el.lens.position.sub(el.controls.target).multiplyScalar(0.25).add(el.controls.target);"
+        "el.controls.target.set(35, 25, 10); el.lens.position.sub(el.controls.target).multiplyScalar(0.25).add(el.controls.target);"
         " el.controls.update(); el.draw();"
-        " return el.feature('labels').items.filter((i) => i.rect)"
-        ".map((i) => Math.abs(i.end.x - i.point.x));",
+        " const [item] = el.feature('labels').items; return Math.abs(item.end.x - item.point.x);",
     )
-    assert lengths and max(lengths) <= 260
-    assert min(lengths) <= 72  # at least one was too far from the edge and came closer
+    assert length == pytest.approx(70, abs=2)
