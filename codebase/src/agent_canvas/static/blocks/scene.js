@@ -1131,13 +1131,19 @@ export class CanvasScene extends CanvasBlock {
 
   // ---- drawing -------------------------------------------------------------------------------
 
+  // What the features lay over the picture belongs to the camera of this picture, not of the last one.
+  placeFeatures() {
+    this.camera.updateMatrixWorld();
+    for (const feature of this.features) if (feature.frame) feature.frame();
+  }
+
   draw() {
     if (!this.renderer) return;
-    for (const feature of this.features) if (feature.frame) feature.frame();
+    this.placeFeatures();
     if (this.shaped !== this.freeMiddle.join(" ")) { // a bar or the scale came, went or grew
       this.shapeCamera();
       if (this.autoFit && this.initialBox()) this.fitInitial();
-      for (const feature of this.features) if (feature.frame) feature.frame();
+      this.placeFeatures();
     }
     this.placeMarks();
     this.renderer.render(this.scene, this.camera);

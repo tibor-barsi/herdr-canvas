@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from pathlib import Path
 
@@ -131,6 +132,53 @@ def test_scn_20_the_value_at_the_pointer_is_interpolated(owner, make) -> None:  
     assert shadow(owner, ".result-tip").is_hidden()
 
 
+@pytest.mark.parametrize("perspective", [True, False])
+def test_scn_20_the_markers_stay_on_their_points_while_the_model_turns(
+    owner, make, perspective: bool
+) -> None:  # noqa: ANN001
+    make(page(stress()), files=files(stress=PLATE))
+    wait_scene(owner)
+    run(owner, "el.feature('look').set({perspective: arg});", perspective)
+    assert run(owner, "return el.camera.isPerspectiveCamera === true;") is perspective
+    hover(owner, 75, 12.5)
+    tip(owner, "100 MPa")
+    # After each drawing: how far the marker and the value are from where the camera of
+    # that picture shows their points, and where the marker is.
+    run(
+        owner,
+        """
+        const results = el.feature("results"), draw = el.draw.bind(el);
+        el.offsets = [];
+        const at = (element, point) => {
+          const camera = el.camera.clone();
+          camera.updateMatrixWorld(true);
+          const p = new el.THREE.Vector3(...point).project(camera), r = el.canvas.getBoundingClientRect();
+          const box = element.getBoundingClientRect(), shift = element === results.tip ? [12, 8] : [0, 0];
+          return [box.x - shift[0] - r.x - (p.x + 1) / 2 * r.width, box.y - shift[1] - r.y - (1 - p.y) / 2 * r.height];
+        };
+        const value = results.probe.point.toArray();
+        el.draw = () => {
+          draw();
+          const {x, y} = results.marker.getBoundingClientRect();
+          el.offsets.push({max: at(results.marker, [100, 50, 10]), tip: at(results.tip, value), x, y});
+        };
+        """,
+    )
+    x, y = frame_point(owner, screen(owner, 75, 12.5))
+    owner.page.mouse.down()
+    for step in range(1, 13):
+        owner.page.mouse.move(x + 9 * step, y + 3 * step)
+    owner.page.mouse.up()
+    owner.page.mouse.wheel(0, -200)
+    seen = run(owner, "return el.offsets;")
+    assert len(seen) >= 12
+    moved = math.hypot(*(seen[-1][axis] - seen[0][axis] for axis in "xy"))
+    assert moved > 30  # the model did turn
+    for name in ("max", "tip"):
+        worst = max(max(map(abs, one[name])) for one in seen)
+        assert worst < 0.1, (name, worst)
+
+
 def test_scn_20_enter_reads_the_value_at_the_centre_cross(owner, make) -> None:  # noqa: ANN001
     make(page(stress()), files=files(stress=PLATE))
     wait_scene(owner)
@@ -225,6 +273,21 @@ def test_scn_20_choosing_by_control_and_key_and_fields(owner, make) -> None:  # 
     assert run(owner, "return el.parts[1].materials[0].opacity;") == 1
     owner.page.keyboard.press("E")
     until(owner.page, lambda: "Load (MPa)" in card(owner))
+
+
+def test_scn_20_another_result_does_not_move_the_picture(owner, make) -> None:  # noqa: ANN001
+    second = {"name": "Second", "src": "second.json", "part": "plate"}
+    make(page([*stress(), second]), files=files(stress=PLATE, second=PLATE))
+    wait_scene(owner)
+    run(
+        owner,
+        "const draw = el.draw.bind(el); el.middles = [el.shaped];"
+        " el.draw = () => { draw(); el.middles.push(el.shaped); };",
+    )
+    shadow(owner, "select[aria-label='Result']").select_option("Second")
+    shadow(owner, ".result-title").filter(has_text="Second").wait_for(timeout=5000)
+    middles = run(owner, "return el.middles;")
+    assert len(middles) > 1 and len(set(middles)) == 1, middles
 
 
 def test_scn_20_the_choice_survives_a_page_rewrite(owner, make) -> None:  # noqa: ANN001

@@ -309,8 +309,7 @@ export class SceneResults {
       const high = def.max ?? data.largest;
       if (low > high) problem = `"min" ${low} is above "max" or the largest value ${high}`;
     }
-    const again = !problem && !data && def && this.shown?.def.name === def.name;
-    if (again) return; // a rewritten file: the old result stays until the new one is read
+    if (def && !data && !problem && this.shown) return; // the old result stays until the new one is read
     if (problem || !data) {
       this.clear();
       this.card.hidden = !problem;
