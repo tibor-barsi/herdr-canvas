@@ -391,3 +391,17 @@ def test_scn_12_a_prepared_view_picks_the_result(owner, make) -> None:  # noqa: 
     assert "deformation x" in card(owner)
     shadow(owner, ".view-tabs button:text-is('Bare')").click()
     assert not shadow(owner, ".result-card").is_visible()
+
+
+def test_scn_20_the_value_at_the_pointer_stays_when_the_file_is_rewritten(
+    owner,
+    make,  # noqa: ANN001
+) -> None:
+    make(page(stress()), files=files(stress=PLATE))
+    wait_scene(owner)
+    top_view(owner)
+    hover(owner, 60, 10)
+    tip(owner, "80 MPa")
+    doubled = {**PLATE, "values": [2 * v for v in PLATE["values"]]}
+    make(page(stress()), files=files(stress=doubled))
+    tip(owner, "160 MPa")  # without moving the pointer

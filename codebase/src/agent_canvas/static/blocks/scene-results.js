@@ -160,10 +160,15 @@ export class SceneResults {
     this.marker = h("div", {class: "result-max", hidden: true}, h("span", {class: "dot"}), h("span"));
     this.tip = h("div", {class: "result-tip", role: "status", hidden: true});
     view.viewer.append(this.card, this.marker, this.tip);
+    this.pointer = null; // where the pointer rests on the view
     this.onMove = (event) => {
-      if (!event.buttons) this.probeAt(event.clientX, event.clientY);
+      this.pointer = [event.clientX, event.clientY];
+      if (!event.buttons) this.probeAt(...this.pointer);
     };
-    this.onLeave = () => this.setProbe(null);
+    this.onLeave = () => {
+      this.pointer = null;
+      this.setProbe(null);
+    };
     view.canvas.addEventListener("pointermove", this.onMove);
     view.canvas.addEventListener("pointerleave", this.onLeave);
     this.onFile = (event) => this.fileChanged(event.detail.path);
@@ -303,6 +308,8 @@ export class SceneResults {
       const high = def.max ?? data.largest;
       if (low > high) problem = `"min" ${low} is above "max" or the largest value ${high}`;
     }
+    const again = !problem && !data && def && this.shown?.def.name === def.name;
+    if (again) return; // a rewritten file: the old result stays until the new one is read
     if (problem || !data) {
       this.clear();
       this.card.hidden = !problem;
@@ -338,6 +345,7 @@ export class SceneResults {
     if (unknown) this.report(def, unknown);
     this.deform(this.choice.exaggerate && data.moved ? this.factor(data) : null);
     this.writeCard(def, data, low, high, unknown);
+    if (this.pointer && !this.probe) this.probeAt(...this.pointer);
   }
 
   // In the full view the scale stands under the bars that reach over it.
