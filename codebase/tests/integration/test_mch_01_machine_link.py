@@ -386,6 +386,50 @@ def test_mch_06_a_synced_copy_of_this_hubs_session_stays_this_hubs(
     window.socket.close()
 
 
+def test_mch_07_a_session_handed_off_to_another_machine_shows_that_machines_copy(
+    link: Link, hub: HubHandle, tmp_path: Path
+) -> None:
+    # A session moved to another machine (claude-handoff) runs in a Herdr pane
+    # there, while this hub still holds its older copy: the running copy wins.
+    made = httpx.post(
+        f"{hub.base_url}/api/sessions",
+        headers=hub.key_headers,
+        json={"project": str(tmp_path)},
+    ).json()
+    shared = made["session"]
+    window = Window(hub)
+    window.wait(in_state("online"))
+    project = link.folder / "proj"
+    project.mkdir(exist_ok=True)
+    services = link.remote.app.state.services
+    moved = link.remote.on_loop(
+        lambda: services.registry.create(shared, str(project), "agent", None)
+    )
+    (services.registry.folder_of(moved) / "page.html").write_text("<p>new</p>")
+    remote_id, _ = link.session()
+    window.wait(with_session(remote_id))
+    pane = {"pane": "rem/p1", "terminal": "rem/t1", "name": "claude",
+            "app": "claude-code", "status": "idle", "focused": True,
+            "session": shared}  # fmt: skip
+    view = {"available": True, "focus": None, "other": [], "machines": [],
+            "spaces": [{"id": "rem/sp1", "machine": "rem", "name": "proj",
+                        "color": None, "active": True,
+                        "tabs": [{"id": "rem/tb1", "name": "1", "active": True,
+                                  "panes": [pane], "tree": None}]}]}  # fmt: skip
+    hub.app.state.services.herdr_app.snapshot = lambda: view
+    tabs = window.wait(
+        lambda m: (
+            m["type"] == "tabs"
+            and [t["machine"] for t in m["sessions"] if t["id"] == shared] == ["rem"]
+        )
+    )
+    assert [t["id"] for t in tabs["sessions"]].count(shared) == 1
+    owner = {"Cookie": window.cookie, "Origin": hub.base_url}
+    got = httpx.get(f"{hub.base_url}/api/sessions/{shared}", headers=owner).json()
+    assert got["project"] == str(project)
+    window.socket.close()
+
+
 def test_mch_05_no_machines_leaves_this_hub_as_it_was(
     hub: HubHandle, tmp_path: Path
 ) -> None:

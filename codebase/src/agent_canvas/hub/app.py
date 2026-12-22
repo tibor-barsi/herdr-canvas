@@ -532,16 +532,23 @@ def create_app(
     )
     herdr_app = HerdrApp(known_sessions=lambda: [t["id"] for t in registry.tabs()])
     # A session closed in the daily hub still shows in the Herdr pane that holds it.
-    machines = Machines(state)
+    machines = Machines(state, lambda: herdr_app.last)
+    # A session handed off to another machine shows that machine's copy, not ours.
     state.tabs_provider = lambda: (
         [
             _with_light(t, events, asks, results)
             for t in registry.tabs(herdr_app.paired())
+            if machines.running_on(t["id"]) is None
         ]
         + machines.tabs()
     )
     state.closed_provider = lambda: (
-        [{**t, "machine": None} for t in registry.closed_tabs()] + machines.closed()
+        [
+            {**t, "machine": None}
+            for t in registry.closed_tabs()
+            if machines.running_on(t["id"]) is None
+        ]
+        + machines.closed()
     )
 
     state.channel.register(

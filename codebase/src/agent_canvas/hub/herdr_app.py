@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 CALL_TIMEOUT = 2.0
+REMOTE_REREAD_SECONDS = 10.0  # a live Claude can change its session id
 DEFAULT_COLOR = "ansi6"
 COLORS = {
     "ansi1": "#d9649a",
@@ -66,6 +68,8 @@ class HerdrApp:
         Where a live process has a folder named by its pid.
     known_sessions : Callable[[], list[str]]
         The canvas sessions the hub knows.
+    clock : Callable[[], float]
+        Monotonic clock in seconds; tests inject a fake one.
     """
 
     def __init__(
@@ -77,6 +81,7 @@ class HerdrApp:
         sessions_dir: Path | None = None,
         proc_dir: Path = Path("/proc"),
         known_sessions: Callable[[], list[str]] = list,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.app = app
         self.core = core
@@ -85,6 +90,7 @@ class HerdrApp:
         self.sessions_dir = sessions_dir
         self.proc_dir = proc_dir
         self.known_sessions = known_sessions
+        self.clock = clock
         self.last: dict[str, Any] = {
             "available": False,
             "focus": None,
@@ -94,8 +100,8 @@ class HerdrApp:
         self._pids: dict[str, int] = {}  # terminal -> pid of its foreground program
         self._homes: dict[str, str] = {}  # machine -> its home folder
         self._remote: dict[
-            str, tuple[int, str | None]
-        ] = {}  # terminal -> (pid, session)
+            str, tuple[int, str, float]
+        ] = {}  # terminal -> (pid, session, time read)
 
     def snapshot(self) -> dict[str, Any]:
         """Return the ``herdr`` view; ``available`` is false if Herdr is silent."""
@@ -282,7 +288,10 @@ class HerdrApp:
             if not (self.proc_dir / str(pid)).exists():
                 return None
             self._pids[terminal] = pid
-        return self._read(self._claude_sessions() / f"{pid}.json").get("sessionId")
+        session = self._read(self._claude_sessions() / f"{pid}.json").get("sessionId")
+        if not session:  # e.g. the shell, still in front when Herdr named the app
+            self._pids.pop(terminal, None)
+        return session
 
     @staticmethod
     def _roots(docs: dict[str, Any], prefix: str = "") -> dict[str, Any]:
@@ -341,10 +350,12 @@ class HerdrApp:
     def _remote_session(
         self, machine: str, terminal: str, app: str | None
     ) -> str | None:
-        """Pair a remote terminal; a pid already paired reads no file again.
+        """Pair a remote terminal; a pid already paired reads its file every 10 s.
 
         A file not yet written (Claude just started) is read again at the next
-        poll, so the pane pairs as soon as Claude writes it (#3).
+        poll, so the pane pairs as soon as Claude writes it (#3). A paired pid's
+        file is read again now and then: a resumed Claude starts under a new id
+        and then switches to the resumed one in the same process.
         """
         if not app:
             return None
@@ -354,15 +365,22 @@ class HerdrApp:
             ]
         except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
             return None
-        if self._remote.get(terminal, (None,))[0] != pid:
-            self._remote.pop(terminal, None)
+        now = self.clock()
+        cached = self._remote.get(terminal)
+        if cached and cached[0] != pid:
+            self._remote.pop(terminal)
+            cached = None
+        if cached is None or now - cached[2] >= REMOTE_REREAD_SECONDS:
             home = self._home(machine)
-            if not home:
-                return None
-            data = self._remote_file(machine, f"{home}/.claude/sessions/{pid}.json")
-            if not data.get("sessionId"):
-                return None
-            self._remote[terminal] = (pid, data["sessionId"])
+            data = (
+                self._remote_file(machine, f"{home}/.claude/sessions/{pid}.json")
+                if home
+                else {}
+            )
+            if data.get("sessionId"):
+                self._remote[terminal] = (pid, data["sessionId"], now)
+            elif cached is None:
+                return None  # a failed re-read keeps the pairing it had
         return self._remote[terminal][1]
 
     def _run(self, argv: list[str]) -> str:

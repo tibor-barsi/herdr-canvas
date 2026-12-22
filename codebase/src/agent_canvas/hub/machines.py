@@ -19,6 +19,7 @@ import json
 import re
 import socket
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from http.cookies import CookieError, SimpleCookie
 from typing import Any
@@ -80,10 +81,16 @@ class Machines:
     ----------
     state : HubState
         This hub's state: its port, credentials and window channel.
+    herdr : Callable[[], dict[str, Any]], optional
+        This hub's last ``herdr`` view: which pane, on which machine, runs which
+        session.
     """
 
-    def __init__(self, state: HubState) -> None:
+    def __init__(
+        self, state: HubState, herdr: Callable[[], dict[str, Any]] = dict
+    ) -> None:
         self.state = state
+        self.herdr = herdr
         self.machines: dict[str, Machine] = {}
 
     async def run(self) -> None:
@@ -98,17 +105,50 @@ class Machines:
             for machine in list(self.machines.values()):
                 self._drop(machine)
 
+    def running_on(self, session_id: Any) -> Machine | None:
+        """Return the linked machine whose Herdr pane runs ``session_id``.
+
+        None when a pane here runs it, or no linked machine holding it does.
+        A session handed off to another machine runs there, while this hub may
+        still hold its older copy.
+        """
+        where = {
+            space.get("machine")
+            for space in self.herdr().get("spaces", [])
+            for tab in space["tabs"]
+            for pane in tab["panes"]
+            if pane.get("session") == session_id
+        }
+        if None in where:
+            return None
+        for name in sorted(n for n in where if n in self.machines):
+            machine = self.machines[name]
+            if any(t["id"] == session_id for t in machine.sessions + machine.closed):
+                return machine
+        return None
+
     def _local(self, session_id: Any) -> bool:
         """Whether this hub holds ``session_id`` itself.
 
         A synced project folder can give another machine's hub a copy of this
-        hub's session; this hub's own session always wins.
+        hub's session; this hub's own session wins, unless the session's Claude
+        runs in a pane on that machine (a handed-off session).
         """
+        if self.running_on(session_id) is not None:
+            return False
         try:
             self.state.session_of(session_id)
         except (KeyError, TypeError):
             return False
         return True
+
+    def _shown(self, machine: Machine, session_id: Any) -> bool:
+        """Whether ``machine``'s copy of ``session_id`` is the one to list.
+
+        Not when this hub's copy wins, nor when another machine runs it.
+        """
+        running = self.running_on(session_id)
+        return not self._local(session_id) and running in (None, machine)
 
     def tabs(self) -> list[dict[str, Any]]:
         """Return the remote sessions' tabs, machine by machine."""
@@ -116,7 +156,7 @@ class Machines:
             t
             for m in self.machines.values()
             for t in m.sessions
-            if not self._local(t["id"])
+            if self._shown(m, t["id"])
         ]
 
     def closed(self) -> list[dict[str, Any]]:
@@ -125,13 +165,16 @@ class Machines:
             t
             for m in self.machines.values()
             for t in m.closed
-            if not self._local(t["id"])
+            if self._shown(m, t["id"])
         ]
 
     def owner_of(self, session_id: Any) -> Machine | None:
         """Return the machine that holds ``session_id``, or None for this one."""
         if self._local(session_id):
             return None
+        running = self.running_on(session_id)
+        if running is not None:
+            return running
         for machine in self.machines.values():
             if any(t["id"] == session_id for t in machine.sessions + machine.closed):
                 return machine

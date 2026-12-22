@@ -159,6 +159,25 @@ def test_hca_01_pairing_is_cached_per_terminal(herdr: HerdrApp, tmp_path: Path) 
     assert snap["spaces"][0]["tabs"][0]["panes"][0]["session"] == "sess-a"
 
 
+def test_hca_01_claude_started_after_the_shell_pairs(
+    herdr: HerdrApp, tmp_path: Path
+) -> None:
+    """A pane read while its shell was in front pairs once Claude runs in it.
+
+    Herdr can already name the pane's app while the shell is still the
+    foreground process; the shell lives on under Claude, so a pid kept from that
+    read would never lead to a session file.
+    """
+    hc_get = tmp_path / "bin" / "hc_get_t2.json"
+    claude = hc_get.read_text()
+    hc_get.write_text(json.dumps({"foreground": {"name": "bash", "pid": 4100}}))
+    (tmp_path / "proc" / "4100").mkdir()
+    assert herdr.snapshot()["spaces"][0]["tabs"][0]["panes"][0]["session"] is None
+    hc_get.write_text(claude)
+    snap = herdr.snapshot()
+    assert snap["spaces"][0]["tabs"][0]["panes"][0]["session"] == "sess-a"
+
+
 def test_hca_01_unavailable_herdr(herdr: HerdrApp, tmp_path: Path) -> None:
     """A failing or missing command gives available false and every session in other."""
     (tmp_path / "bin" / "ls.json").write_text("not json")
@@ -325,14 +344,36 @@ def test_hca_01_remote_color_is_keyed_by_prefixed_id(
 def test_hca_01_remote_session_file_is_read_once_per_pid(
     herdr: HerdrApp, tmp_path: Path
 ) -> None:
-    """The session file is read again only when the terminal's pid changes."""
+    """Within 10 s the session file is read again only for a new pid."""
     bin_dir = _add_remote(herdr, tmp_path)
+    herdr.clock = lambda: 100.0
     herdr.snapshot()
     session_file = bin_dir / "remote_remote_home_.claude_sessions_77.json"
     session_file.write_text(json.dumps({"sessionId": "changed"}))
     assert herdr.snapshot()["spaces"][2]["tabs"][0]["panes"][0]["session"] == "sess-r"
     (bin_dir / "hc_get_rm_t1.json").write_text(json.dumps({"foreground": {"pid": 78}}))
     assert herdr.snapshot()["spaces"][2]["tabs"][0]["panes"][0]["session"] is None
+
+
+def test_hca_01_remote_claude_that_switches_its_session_id_pairs_with_the_new_one(
+    herdr: HerdrApp, tmp_path: Path
+) -> None:
+    """A resumed Claude starts under a new id and then takes the resumed one.
+
+    The same process writes the new id to its session file; the pane follows it
+    at a later read, and a failed read keeps the pairing it had.
+    """
+    bin_dir = _add_remote(herdr, tmp_path)
+    now = [100.0]
+    herdr.clock = lambda: now[0]
+    herdr.snapshot()
+    session_file = bin_dir / "remote_remote_home_.claude_sessions_77.json"
+    session_file.write_text(json.dumps({"sessionId": "resumed"}))
+    now[0] += 10
+    assert herdr.snapshot()["spaces"][2]["tabs"][0]["panes"][0]["session"] == "resumed"
+    session_file.unlink()
+    now[0] += 10
+    assert herdr.snapshot()["spaces"][2]["tabs"][0]["panes"][0]["session"] == "resumed"
 
 
 def test_hca_01_remote_session_file_written_late_still_pairs(
