@@ -116,6 +116,7 @@ body.commenting main::after { content: ""; position: absolute; inset: 0; z-index
                  min-height: 58px; resize: vertical; padding: 5px 7px; background: var(--bg);
                  border: 1px solid var(--line); border-radius: 5px; outline: none; }
 .cbox textarea:focus { border-color: var(--accent); }
+.cbox .spot { margin-top: 4px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .cbox .note { margin-top: 4px; font-size: 12px; color: var(--err); }
 .cbox .note:empty { display: none; }
 .cbox .f { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px;

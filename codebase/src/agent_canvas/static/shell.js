@@ -35,6 +35,8 @@ const FRAME_MESSAGES = new Map([
   ["capture-result", {limit: MAX_SCREENSHOT_MESSAGE_BYTES, hidden: false,
     fields: ["id", "ok", "viewport", "warnings", "png", "error"],
     handle: (m) => window.drawUi.onCaptureResult(m)}],
+  // a page's own button for a comment (SCN-17); the owner still draws and writes it
+  ["comment-start", {limit: 100, hidden: false, fields: ["kind"], handle: (m) => onCommentStart(m)}],
   // The comment layer's reports (COM-18, SEC-09): a selection, a marker click, the
   // anchors it did not find again and the picture of a selection (the screenshot limit).
   ["comment-selection", {limit: MAX_MESSAGE_BYTES, hidden: false,
@@ -441,6 +443,7 @@ function loadFrame(url) {
 const PRIVATE_MESSAGES = new Map([
   ["copy", {fields: ["id", "step", "kind", "text"], handle: (m) => answerRelay.onFrameCopy(m)}],
   ["open-file", {fields: ["path"], handle: (m) => answerRelay.onFrameOpen(m)}],
+  ["download", {fields: ["path"], handle: (m) => answerRelay.onFrameDownload(m)}],
 ]);
 const PRIVATE_LIMIT = 1024;
 let warnedPlain = false;
@@ -1044,6 +1047,10 @@ function windowKey(key, mods = {}) {
   // In comment mode a key of the comment keys is theirs (KMAP-04: the vim L is also the lasso).
   if (commentModeOn() && actions.some((a) => keyMap.scopeOf(a) === "comment")) return false;
   for (const action of actions) {
+    if (keyMap.scopeOf(action) === "scene") { // the page knows whether a 3D view takes it
+      postToFrame({type: "scene-key", action: action.slice("scene.".length)});
+      continue;
+    }
     const [name, argument] = action.split(":");
     const handler = name.startsWith("comment.") ? () => commentPanelKey(name.slice(8)) : WINDOW_ACTIONS[name];
     if (handler && handler(argument) !== false) return true;
@@ -1578,7 +1585,7 @@ function commentsArrived(message, before) {
 const {
   commentPages, commentTokens, requestComments, renderCommentPanel, addSavedRecord, commentKey,
   unsentComments, commentsOf, onCommentsMessage, commentsPageChanged, commentsVersionChanged,
-  commentsOnReady, onCommentSelection, onCommentPicture, onCommentMarker, onCommentLost,
+  commentsOnReady, onCommentStart, onCommentSelection, onCommentPicture, onCommentMarker, onCommentLost,
   commentModeOn, updateCommentUi, commentPanelKey,
 } = window.createCommentFeature({
   main, activeTab, poolOf, viewing: () => viewing, isOffline: () => hubOffline, commentOutbox,

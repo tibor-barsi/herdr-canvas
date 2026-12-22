@@ -2,7 +2,8 @@
 
 The text is ``guide/core.md`` (the always-on core, also given by the SessionStart
 hook and the MCP server instructions) followed by ``guide/guideline.md``; the
-block reference ``guide/blocks.md`` is printed by ``agent-canvas guide blocks``.
+block reference ``guide/blocks.md`` is printed by ``agent-canvas guide blocks``;
+``guide blocks scene`` adds the full 3D view of ``guide/scene.md``.
 ``scripts/build_plugin.py`` writes the skill: the front matter and a short pointer
 to ``agent-canvas guide``, because Claude Code keeps its own copy of the plugin
 and a copy of the guide would go stale. A test checks that the generated skill
@@ -143,8 +144,11 @@ def blocks_sections_text(names: Sequence[str]) -> str:
         if key not in sections:
             valid = ", ".join(n.removeprefix("canvas-") for n in sections)
             raise ValueError(f"Unknown block {name!r}. Valid names: {valid}.")
-        if sections[key] not in chosen:
-            chosen.append(sections[key])
+        text = sections[key]
+        if key == "canvas-scene":  # its full view has a text of its own
+            text = text.strip() + "\n\n" + _read("scene.md")
+        if text not in chosen:
+            chosen.append(text)
     return "\n\n".join([preamble, *(s.strip() for s in chosen)]) + "\n"
 
 

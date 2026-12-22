@@ -19,6 +19,7 @@ READY = {
     "results": "canvas-plot",
     "run": "canvas-progress",
     "geometry": "canvas-scene",
+    "scene": "canvas-scene",
     "cards": "canvas-plot",
 }
 
@@ -31,6 +32,8 @@ def wait_rendered(owner, template: str) -> None:  # noqa: ANN001
         wait_plot(owner, "response")
     if template == "geometry":
         wait_scene(owner, canvas_id="part")
+    if template == "scene":
+        wait_scene(owner, canvas_id="model")
     if template == "cards":
         wait_plot(owner, "plot-a")
         wait_model(owner, "model-a")

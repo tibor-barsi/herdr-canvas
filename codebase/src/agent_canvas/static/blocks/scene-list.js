@@ -25,7 +25,7 @@ function triangle() {
 export class PartList {
   /**
    * ``handlers``: ``setVisible(ids, bool)``, ``setOpacity(ids, number)``,
-   * ``setColour(id, hex)`` and ``toggleGroup(name)``.
+   * ``setColour(id, hex)``, ``toggleGroup(name)``, ``seeThrough(ids)`` and ``fold()``.
    */
   constructor(handlers) {
     this.handlers = handlers;
@@ -33,7 +33,10 @@ export class PartList {
     this.count = h("span", {class: "count"});
     this.title.append(this.count);
     this.body = h("div", {role: "group", "aria-label": "Parts"});
-    this.element = h("div", {class: "part-list"}, this.title, this.body);
+    this.foldButton = h("button", {
+      type: "button", class: "fold-list", "aria-expanded": "true", onclick: () => handlers.fold(),
+    }, this.title);
+    this.element = h("div", {class: "part-list"}, this.foldButton, this.body);
     this.signature = null;
     this.rows = new Map();
     this.groups = [];
@@ -46,6 +49,24 @@ export class PartList {
     if (signature !== this.signature) this.build(groups);
     this.signature = signature;
     this.sync(groups);
+  }
+
+  setFolded(folded) {
+    this.body.hidden = folded;
+    this.foldButton.setAttribute("aria-expanded", String(!folded));
+  }
+
+  // The see-through button of a part or group row.
+  seeThrough(name, ids) {
+    const button = h("button", {
+      type: "button", class: "see-through", title: "See-through", "aria-pressed": "false",
+      "aria-label": `See-through: ${name}`, onclick: () => this.handlers.seeThrough(ids),
+    });
+    button.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">'
+      + '<rect x="2" y="2" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.4"/>'
+      + '<rect x="6" y="6" width="8" height="8" fill="currentColor" fill-opacity=".35" '
+      + 'stroke="currentColor" stroke-width="1.4"/></svg>';
+    return button;
   }
 
   build(groups) {
@@ -73,8 +94,9 @@ export class PartList {
       h("span", {class: "count"}, ` ${ids.length}`));
     const opacity = slider(`Opacity of group ${group.name}`,
       (value) => this.handlers.setOpacity(ids, value));
-    this.groups.push({check, opacity, ids});
-    return h("div", {class: "group-row"}, chevron, check, name, opacity);
+    const glass = this.seeThrough(`group ${group.name}`, ids);
+    this.groups.push({check, opacity, ids, glass});
+    return h("div", {class: "group-row"}, chevron, check, name, glass, opacity);
   }
 
   partRow(part, grouped) {
@@ -86,12 +108,13 @@ export class PartList {
     const name = h("span", {class: "part-name", title: part.name}, part.name);
     const opacity = slider(`Opacity of ${part.name}`,
       (value) => this.handlers.setOpacity([part.id], value));
+    const glass = this.seeThrough(part.name, [part.id]);
     const note = h("div", {class: "part-note", hidden: true});
     const fill = h("div");
     const row = h("div", {class: "part-row", "data-part": part.id},
-      check, swatch, name, opacity, note, h("div", {class: "part-bar"}, fill));
+      check, swatch, name, glass, opacity, note, h("div", {class: "part-bar"}, fill));
     if (!grouped) row.style.paddingLeft = "0";
-    this.rows.set(part.id, {row, check, colour, swatch, opacity, note, fill, name});
+    this.rows.set(part.id, {row, check, colour, swatch, opacity, note, fill, name, glass});
     return row;
   }
 
@@ -107,6 +130,7 @@ export class PartList {
       refs.check.checked = shown === members.length;
       refs.check.indeterminate = shown > 0 && shown < members.length;
       if (active !== refs.opacity) refs.opacity.value = String(mean(members.map((p) => p.opacity)));
+      refs.glass.setAttribute("aria-pressed", String(members.every((p) => p.opacity < 1)));
     }
   }
 
@@ -117,6 +141,7 @@ export class PartList {
     refs.swatch.style.background = part.colour;
     if (active !== refs.colour) refs.colour.value = part.colour;
     if (active !== refs.opacity) refs.opacity.value = String(part.opacity);
+    refs.glass.setAttribute("aria-pressed", String(part.opacity < 1));
     refs.fill.style.width = `${Math.round((part.progress || 0) * 100)}%`;
     const note = part.status === "error" ? part.error
       : part.status === "pending" ? "not loaded yet" : "";

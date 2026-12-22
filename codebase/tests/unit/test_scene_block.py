@@ -49,7 +49,7 @@ def test_scn_01_the_guide_example_manifest_is_valid_json_with_known_keys() -> No
 
 def test_scn_wiring_the_block_is_defined_and_its_action_is_known() -> None:
     loader = (BLOCKS / "loader.js").read_text(encoding="utf-8")
-    assert '"canvas-scene": CanvasScene' in loader
+    assert 'customElements.define("canvas-scene", CanvasScene)' in loader
     for script in ("helper.js", "shell.js"):
         text = (PACKAGE_DIR / "static" / script).read_text(encoding="utf-8")
         assert '"scene-mark"' in text, script

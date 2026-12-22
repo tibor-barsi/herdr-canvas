@@ -23,6 +23,8 @@
   const COPY_KINDS = ["path", "source"];
   const OPENABLE = /^[^/\\\0]+\.(md|markdown|pdf|png|jpe?g|gif|webp|svg)$/i;
 
+  const PLATE = /^[^/\\\0]+\.3mf$/i;
+
   function plain(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
   }
@@ -119,6 +121,25 @@
       }
     }
 
+    // A plate file of the shown page, saved by the shell under its own name (SCN-21).
+    async function download(message) {
+      const tab = activeTab();
+      const {path} = message;
+      if (!live || !tab || !tab.page || isOldVersion() || !activated()) return;
+      if (typeof path !== "string" || path.length > MAX_ID || !PLATE.test(path)) return;
+      try {
+        const response = await fetch(tab.base + encodeURIComponent(path));
+        if (!response.ok) return notify(`${path} was not downloaded.`);
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(await response.blob());
+        link.download = path;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+      } catch (error) {
+        notify(`${path} was not downloaded.`);
+      }
+    }
+
     return {
       /** The hub's ``answers`` message: keep the page's items, show them if shown. */
       onHubMessage(message) {
@@ -177,6 +198,10 @@
       /** A document block's Open: ``{path}``, a plain file name in the session folder (CNT-01). */
       onFrameOpen(message) {
         return open(message);
+      },
+      /** The 3D view's plate file: ``{path}``, a ``.3mf`` name in the session folder. */
+      onFrameDownload(message) {
+        return download(message);
       },
     };
   }

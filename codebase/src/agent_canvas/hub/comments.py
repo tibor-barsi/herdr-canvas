@@ -229,6 +229,8 @@ def _clean(fields: Any) -> dict[str, Any]:
     for name in ("target", "data"):
         if fields.get(name) is not None and not isinstance(fields[name], dict):
             raise CommentError(f"{name} must be an object or null.")
+    if "spot" in (fields.get("data") or {}):
+        _text(fields["data"]["spot"], MAX_INSIDE, "data.spot")
     version = fields.get("page_version")
     if version is not None and (
         not isinstance(version, int) or isinstance(version, bool)

@@ -1,0 +1,6 @@
+{
+  "units": "mm",
+  "parts": [
+    {"src": "part.stl", "name": "part (replace)"}
+  ]
+}

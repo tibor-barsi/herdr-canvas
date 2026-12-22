@@ -504,33 +504,42 @@
     }
   }
 
-  // The plot a shape lies over: the one holding the point, or overlapping the
-  // box most (ANC-05).
-  function plotOver(box) {
+  // The plot or 3D view a shape lies over: the one holding the point, or overlapping the
+  // box most (ANC-05, SCN-17); a 3D view that fills the page covers all others.
+  function blockOver(box) {
     let best = null;
     let bestArea = 0;
-    for (const plot of document.querySelectorAll("canvas-plot")) {
-      if (typeof plot.dataBbox !== "function") continue;
-      const p = pageBox(plot);
+    const full = [...document.querySelectorAll("canvas-scene")].find((scene) => scene.isFull);
+    for (const block of full ? [full] : document.querySelectorAll("canvas-plot, canvas-scene")) {
+      if (typeof (block.dataBbox || block.describeSpot) !== "function") continue;
+      const p = pageBox(block);
       const w = Math.min(p.x + p.w, box.x + box.w) - Math.max(p.x, box.x);
       const h = Math.min(p.y + p.h, box.y + box.h) - Math.max(p.y, box.y);
       const overlap = box.w || box.h ? Math.max(0, w) * Math.max(0, h) : (w >= 0 && h >= 0 ? 1 : 0);
       if (overlap > bestArea) {
-        best = plot;
+        best = block;
         bestArea = overlap;
       }
     }
     return best;
   }
 
-  // Data coordinates of a point or a box (ANC-05); null when no plot is under it.
-  function plotData(box, isPoint) {
-    const plot = plotOver(box);
-    if (!plot) return null;
+  // Data coordinates of a point or a box over a plot (ANC-05), or the text of what it
+  // covers in a 3D view (SCN-17); null when neither is under it.
+  function blockData(box, isPoint, polygon) {
+    const block = blockOver(box);
+    if (!block) return null;
     const left = box.x - window.scrollX;
     const top = box.y - window.scrollY;
-    const converted = isPoint ? plot.dataPoint(left, top) : plot.dataBbox([left, top, box.w, box.h]);
-    return converted ? {canvas_id: plot.getAttribute("data-canvas-id"), ...converted} : null;
+    let found;
+    if (block.describeSpot) {
+      const inside = (x, y) => !polygon || inPolygon(x + window.scrollX, y + window.scrollY, polygon);
+      const spot = block.describeSpot({x: left, y: top, w: box.w, h: box.h, inside});
+      found = spot && {spot: spot.text};
+    } else {
+      found = isPoint ? block.dataPoint(left, top) : block.dataBbox([left, top, box.w, box.h]);
+    }
+    return found ? {canvas_id: block.getAttribute("data-canvas-id"), ...found} : null;
   }
 
   // Keep the selection and report it, which opens the shell's comment box.
@@ -668,7 +677,7 @@
     const described = targetReport(target);
     const anchor = {space: "page-px", ...rect, ...fractionsIn(namedBy(described, target), rect)};
     report("rect", anchor, rect, described,
-      {text_inside: textInside(rect), data: plotData(rect, false)});
+      {text_inside: textInside(rect), data: blockData(rect, false)});
   }
 
   function selectPoint(point) {
@@ -681,7 +690,7 @@
       space: "page-px", x: point.x, y: point.y,
       fx: fraction((point.x - box.x) / (box.w || 1)), fy: fraction((point.y - box.y) / (box.h || 1)),
     };
-    report("point", anchor, spot, described, {data: plotData(spot, true)});
+    report("point", anchor, spot, described, {data: blockData(spot, true)});
   }
 
   function areaOf(points) {
@@ -753,7 +762,7 @@
         fraction((y - box.y) / (box.h || 1))]),
     };
     report("lasso", anchor, bbox, described,
-      {text_inside: textInside(bbox, points), data: plotData(bbox, false)});
+      {text_inside: textInside(bbox, points), data: blockData(bbox, false, points)});
   }
 
   // ---- text selection (ANC-01, COM-17) -------------------------------------------------

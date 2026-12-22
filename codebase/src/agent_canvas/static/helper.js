@@ -342,6 +342,13 @@
     sendPrivate({type: "open-file", path});
   }
 
+  // Ask the shell to save a plate file (.3mf) of the session folder, after the owner's
+  // click on a block's button: the sandboxed page itself may not start a download (SCN-21).
+  function downloadFile(path) {
+    if (mode.on || typeof path !== "string" || clickRefusal(null)) return;
+    sendPrivate({type: "download", path});
+  }
+
   // The shell hands over the stored items of this page (5.16): keep them for cards
   // that appear later and tell the cards that are here.
   function setAnswerItems(message) {
@@ -404,7 +411,7 @@
 
   window.agentCanvas = {
     report, emit, blockEvent, blockAction, runPageAudit, blocked, finderReady: false,
-    answer, tick, copy, copyText, openFile, answerItems: undefined, sessionFolder: undefined,
+    answer, tick, copy, copyText, openFile, downloadFile, answerItems: undefined, sessionFolder: undefined,
   };
 
   // @medv/finder gives a short unique CSS selector (FB-05). It is loaded next
@@ -688,6 +695,7 @@
     ["comment-mode", {fields: ["on", "kind"], handle: setCommentMode}],
     ["keys", {fields: ["keys"],
               handle: (message) => { forwardKeys = Array.isArray(message.keys) ? message.keys : []; }}],
+    ["scene-key", {fields: ["action"], handle: (message) => sceneKey(message.action)}],
     ["frame-hidden", {fields: [], handle: frameHidden}],
     ["comment-markers", {fields: ["markers", "selected"], handle: toLayer}],
     ["comment-hover", {fields: ["token"], handle: toLayer}],
@@ -902,16 +910,46 @@
   // page while it is being edited, so that text-field undo keeps working.
   // The keys come from the shell's key map (KMAP-03): ``{key, ctrl, shift, comment}``.
   let forwardKeys = [];
+  const pressed = (b, event) => b.key === event.key && b.ctrl === event.ctrlKey &&
+    b.alt === event.altKey && (b.key.length === 1 || b.shift === event.shiftKey);
+
+  // The 3D view that takes the "scene" keys (SCN-11): the one that fills the page, else the
+  // one with the focus; none while commenting.
+  function activeScene() {
+    if (mode.on) return null;
+    const scenes = [...document.querySelectorAll("canvas-scene")];
+    return scenes.find((s) => s.isFull) || scenes.find((s) => s === document.activeElement) || null;
+  }
+
+  function sceneKey(action) {
+    const scene = typeof action === "string" ? activeScene() : null;
+    return Boolean(scene && scene.key(action));
+  }
+
+  // A focused slider, checkbox or button keeps the keys it uses itself.
+  function controlUses(key) {
+    const element = deepActiveElement();
+    if (!element || !["INPUT", "BUTTON", "SELECT"].includes(element.tagName)) return false;
+    return key === "Enter" || key === " " || (element.tagName !== "BUTTON" && key.startsWith("Arrow"));
+  }
+
+  function takeSceneKey(event) {
+    if (event.metaKey || isEditing() || controlUses(event.key)) return false;
+    const hit = forwardKeys.find((b) => b.scene && pressed(b, event));
+    return Boolean(hit) && sceneKey(hit.scene);
+  }
   function isShortcut(event) {
     if (event.metaKey) return false;
     const editing = isEditing();
-    return forwardKeys.some((b) => b.key === event.key && b.ctrl === event.ctrlKey &&
-      b.alt === event.altKey &&
-      (b.key.length === 1 || b.shift === event.shiftKey) && (b.ctrl || b.alt || !editing) &&
+    return forwardKeys.some((b) => !b.scene && pressed(b, event) && (b.ctrl || b.alt || !editing) &&
       (!b.comment || mode.on) && (!b.cursor || (mode.on && Boolean(window.agentCanvas.commentLayer?.cursorActive()))));
   }
 
   window.addEventListener("keydown", (event) => {
+    if (takeSceneKey(event)) {
+      event.preventDefault();
+      return;
+    }
     if (!isShortcut(event)) return;
     event.preventDefault();
     post({
@@ -949,6 +987,22 @@
       rect.left < viewport.width && rect.top < viewport.height;
   }
 
+  // The boxes ``keep`` of a block, rendered without the rest of the page: snapdom puts a
+  // block that fills the page (position: fixed) at the wrong place of the page's picture.
+  async function drawControls(context, block, keep) {
+    const {snapdom} = await import(libraryUrl("/static/vendor/snapdom/snapdom.mjs"));
+    const picture = await (await snapdom(block, SNAPDOM_OPTIONS)).toCanvas();
+    const origin = block.getBoundingClientRect();
+    for (const {left, top, width, height, radius} of keep) {
+      context.save();
+      context.beginPath();
+      context.roundRect(left, top, width, height, radius);
+      context.clip();
+      context.drawImage(picture, origin.left, origin.top);
+      context.restore();
+    }
+  }
+
   // Draw what snapdom cannot: blocks export their own image (``snapshot``), and
   // raw WebGL canvases are copied when their buffer was preserved. Others are
   // listed as warnings (DRAW-06, BLK-06).
@@ -960,8 +1014,9 @@
       owned.add(block);
       if (!isVisible(block.getBoundingClientRect(), viewport)) continue;
       try {
-        const {image, rect} = await block.snapshot();
+        const {image, rect, keep = []} = await block.snapshot();
         context.drawImage(image, rect.left, rect.top, rect.width, rect.height);
+        if (keep.length) await drawControls(context, block, keep); // controls over the picture
       } catch (error) {
         warnings.push({
           canvas_id: block.getAttribute("data-canvas-id"), selector: selectorOf(block),

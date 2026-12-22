@@ -22,7 +22,9 @@ from helpers import decode_png, own_draft
 
 from .conftest import _launch_env
 from .scene_fixtures import (
+    ball_stl,
     box_stl,
+    cracked_box_stl,
     glb_cube,
     hollow_box_stl,
     open_box_stl,
@@ -62,7 +64,7 @@ def wait_scene(owner, timeout: int = 60000, canvas_id: str = "scene") -> None:  
     """Wait until every part that has to load is loaded or has failed."""
     owner.frame.wait_for_function(
         "(id) => { const e = document.querySelector(`canvas-scene[data-canvas-id=${id}]`);"
-        " return !!(e && e.shadowRoot.querySelector('.viewer.ready')); }",
+        " return !!(e && e.shadowRoot?.querySelector('.viewer.ready')); }",
         arg=canvas_id,
         timeout=timeout,
     )
@@ -202,7 +204,7 @@ def test_scn_01_a_bad_config_shows_an_error_box_naming_the_problem(owner, make) 
     make(html, files={**FILES, "bad.json": '{"parts": [{"src": "z.txt"}]}'})
     owner.frame.wait_for_function(
         "document.querySelectorAll('canvas-scene').length === %d && [...document"
-        ".querySelectorAll('canvas-scene')].every((e) => e.shadowRoot.querySelector"
+        ".querySelectorAll('canvas-scene')].every((e) => e.shadowRoot?.querySelector"
         "('.block-error'))" % len(BAD_CONFIGS),
         timeout=30000,
     )
@@ -335,6 +337,24 @@ def test_scn_03_view_buttons_look_along_the_named_axes(owner, make, up, views) -
         "return new el.THREE.Vector3(0, 1, 0).applyQuaternion(el.camera.quaternion).toArray();",
     )
     assert screen_up[axis] == pytest.approx(1, abs=0.02)
+
+
+def test_scn_01_only_a_page_with_a_3d_view_loads_its_code(owner, make) -> None:  # noqa: ANN001
+    loaded = (
+        "() => performance.getEntriesByType('resource').map((e) => e.name)"
+        ".filter((name) => /blocks.scene/.test(name)).length"
+    )
+    text = block("canvas-textbox", "note", {"label": "Note"})
+    made = make(text, files=FILES)
+    owner.frame.wait_for_function("!!customElements.get('canvas-textbox')")
+    owner.page.wait_for_timeout(300)
+    assert owner.frame.evaluate(loaded) == 0
+    # An update of the page brings the first one, without a reload.
+    owner.frame.evaluate("window.__probe = 'alive'")
+    (made.folder / "page.html").write_text(text + scene_page(parts_of("a.stl")))
+    wait_scene(owner)
+    assert owner.frame.evaluate(loaded) > 10
+    assert owner.frame.evaluate("window.__probe") == "alive"
 
 
 def test_scn_03_reset_returns_to_the_initial_camera_and_fit_frames_the_visible_parts(
@@ -480,6 +500,55 @@ def test_scn_04_an_open_shell_gets_no_cut_face(owner, make) -> None:  # noqa: AN
     assert caps == [False, True, True]
 
 
+def test_scn_04_collapsed_triangles_and_hairline_cracks_do_not_open_a_solid(
+    owner, make
+) -> None:  # noqa: ANN001
+    files = {
+        "ball.stl": ball_stl((0, 0, 0)),
+        "crack.stl": cracked_box_stl(),
+        "gap.stl": cracked_box_stl(crack=1.0),
+    }
+    make(scene_page(parts_of(*files)), files=files)
+    wait_scene(owner)
+    caps = run(owner, "return el.parts.map((p) => Boolean(p.cap));")
+    assert caps == [True, True, False]
+
+
+def test_scn_04_the_hatching_follows_the_wall_of_each_part(owner, make) -> None:  # noqa: ANN001
+    files = {
+        "beam.stl": box_stl((0, 0, 0), (30, 600, 30)),
+        "sheet.stl": box_stl((50, 0, 0), (100, 600, 2)),
+        "ball.stl": ball_stl((0, 300, 40), 6.0),
+    }
+    make(scene_page(parts_of(*files)), files=files)
+    wait_scene(owner)
+    shadow(owner, "button[aria-label='Section plane Y']").click()
+    spacing = run(
+        owner,
+        "return el.parts.map(({cap}) => cap.scale.x / cap.material.map.repeat.y);",
+    )
+    # Several lines across the beam (30 mm), the sheet (2 mm) and the ball (12 mm).
+    for lines, wall in zip(spacing, (30, 2, 12), strict=True):
+        assert wall / 10 < lines < wall / 2, spacing
+
+
+def test_scn_04_a_face_that_lies_in_the_section_plane_does_not_flicker(
+    owner, make
+) -> None:  # noqa: ANN001
+    # The upper box starts where the lower one ends, exactly in the plane.
+    files = {"low.stl": box_stl((0, 0, 0), (20, 20, 10))}
+    parts = [{"src": "low.stl", "colour": TEAL}]
+    make(scene_page([*parts, {"src": "up.stl"}]), files={**files, "up.stl": box_stl((0, 0, 10), (20, 20, 10))})  # fmt: skip
+    wait_scene(owner)
+    shadow(owner, "button[aria-label='Section plane Z']").click()
+    assert run(owner, "return el.state.section.value;") == pytest.approx(10)
+    shadow(owner, "button[aria-label='top view']").click()
+    plain, lines = hatched(centre_window(owner), TEAL_CAP)
+    assert plain > 0.3 and lines > 0.1, (plain, lines)  # all of it is a cut face
+    pixels = centre_window(owner)
+    assert not any(near(p, (0, 128, 128), 12) for p in pixels)  # none of the box's own
+
+
 def test_scn_04_section_range_follows_the_visible_parts(owner, make) -> None:  # noqa: ANN001
     make(scene_page(parts_of("a.stl", "b.stl")), files=FILES)
     wait_scene(owner)
@@ -554,7 +623,7 @@ def test_scn_05_five_large_binary_stls_load_in_parallel_and_become_interactive(
     begin = time.monotonic()
     make(scene_page(parts_of(*files)), files=files)
     owner.frame.wait_for_function(
-        f"!!{SCENE} && !!{SCENE}.shadowRoot.querySelector('.viewer.interactive')"
+        f"!!{SCENE} && !!{SCENE}.shadowRoot?.querySelector('.viewer.interactive')"
     )
     wait_scene(owner, timeout=90000)
     elapsed = time.monotonic() - begin

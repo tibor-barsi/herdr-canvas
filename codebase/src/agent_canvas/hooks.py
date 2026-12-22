@@ -32,6 +32,7 @@ STOP_REMINDER_COUNTED = (  # a Do box waits too (D-65)
 )
 ITEM_EVENTS = ("answer", "todo", "change")  # one line each when they name a card
 NOTE_CHARS = 200
+SPOT_CHARS = 300
 
 
 def run_hook(
@@ -465,7 +466,9 @@ def _comment_lines(comment: dict[str, Any], sent: str | None) -> list[str]:
 
 
 def _data_text(data: dict[str, Any]) -> str:
-    """Return the data ranges of a comment over a plot (ANC-05)."""
+    """Return a comment's data ranges on a plot (ANC-05) or its 3D spot (SCN-17)."""
+    if data.get("spot"):
+        return f"«{_one_line(data['spot'])[:SPOT_CHARS]}»"
     axes = []
     for axis in ("x", "y"):
         value = data.get(axis)

@@ -68,6 +68,11 @@ TEMPLATES: dict[str, Template] = {
             {"part.stl": "part-sample.stl"},
         ),
         Template(
+            "scene",
+            "A 3D view that fills the page (adds a sample part.stl and scene.json).",
+            {"part.stl": "part-sample.stl", "scene.json": "scene-sample.json"},
+        ),
+        Template(
             "cards",
             "Compare designs: a key-numbers table and one card per design with "
             "picture, 3D model and plot (adds sample files).",
