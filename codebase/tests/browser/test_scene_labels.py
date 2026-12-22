@@ -168,7 +168,7 @@ def test_scn_13_the_switch_and_the_key_hide_the_labels_and_the_choice_stays(
     made.rewrite(scene_page(PARTS, full=True, labels=LABELS, units="mm"))
     owner.frame.wait_for_function(
         "() => document.querySelector('canvas-scene').shadowRoot"
-        ".querySelector('.size-note').textContent.includes('mm')"
+        "?.querySelector('.size-note').textContent.includes('mm')"
     )
     assert seen(owner) == {}
 
@@ -185,7 +185,7 @@ def test_scn_13_a_scene_without_labels_has_no_switch_and_a_small_one_shows_them(
     made.rewrite("<h1>Part</h1>" + scene_page(PARTS, height=300, labels=LABELS))
     owner.frame.wait_for_function(
         "() => document.querySelector('canvas-scene').shadowRoot"
-        ".querySelectorAll('.scene-label:not([hidden])').length === 3"
+        "?.querySelectorAll('.scene-label:not([hidden])').length === 3"
     )
     picture(owner, "labels-small.png")
 

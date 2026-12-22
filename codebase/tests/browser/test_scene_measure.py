@@ -305,7 +305,7 @@ def test_scn_16_measurements_survive_a_page_rewrite_and_not_a_changed_part(
     made.rewrite(scene_page(PARTS, full=True, units="cm"))
     owner.frame.wait_for_function(
         "() => document.querySelector('canvas-scene').shadowRoot"
-        ".querySelector('.measure-label')?.textContent.includes('33.54 cm')"
+        "?.querySelector('.measure-label')?.textContent.includes('33.54 cm')"
     )
     (made.folder / "high.stl").write_bytes(box_stl((30, 0, 0), (20, 20, 40)))
     owner.frame.wait_for_function(

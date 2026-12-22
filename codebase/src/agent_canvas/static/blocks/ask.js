@@ -319,7 +319,8 @@ export class CanvasAsk extends CanvasCard {
   /** Show (or remove) the owner's point on the block once it has drawn itself. */
   markPoint(point) {
     const child = this.pointChild();
-    child.whenRendered().then(() => (point ? child.showPoint(point) : child.hidePoint()));
+    customElements.whenDefined(child.localName).then(() => child.whenRendered()) // a 3D view loads later
+      .then(() => (point ? child.showPoint(point) : child.hidePoint()));
   }
 
   answeredLine(config) {

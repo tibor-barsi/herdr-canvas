@@ -211,7 +211,7 @@ def test_scn_15_the_selection_survives_a_page_rewrite(owner, make) -> None:  # n
     made.rewrite(scene_page(changed, full=True, units="mm"))
     owner.frame.wait_for_function(
         "() => document.querySelector('canvas-scene').shadowRoot"
-        ".querySelector('.select-card').textContent.includes('7.80 g')"
+        "?.querySelector('.select-card').textContent.includes('7.80 g')"
     )
     assert faded(owner) == ["hollow", "open"]
     assert info(owner)["hollow"]["opacity"] == 1  # the fading is not a setting
@@ -220,5 +220,5 @@ def test_scn_15_the_selection_survives_a_page_rewrite(owner, make) -> None:  # n
 def test_scn_15_a_bad_density_shows_an_error_box(owner, make) -> None:  # noqa: ANN001
     make(scene_page([{"src": "cube.stl", "density": -1}]), files=FILES)
     owner.frame.wait_for_function(
-        "() => document.querySelector('canvas-scene').shadowRoot.textContent.includes('\"density\" must be above 0')"
+        "() => document.querySelector('canvas-scene').shadowRoot?.textContent.includes('\"density\" must be above 0')"
     )

@@ -155,7 +155,7 @@ def test_scn_19_the_values_survive_a_page_update_and_a_view(owner, make) -> None
     made.rewrite(scene_page(ARM_PARTS, full=True, units="mm", joints=JOINTS))
     owner.frame.wait_for_function(
         "() => document.querySelector('canvas-scene').shadowRoot"
-        ".querySelector('.size-note').textContent.includes('mm')"
+        "?.querySelector('.size-note').textContent.includes('mm')"
     )
     assert tip(owner) == [0, 180, 5]
     assert slider(owner, "shoulder").is_visible()
@@ -201,7 +201,7 @@ def test_scn_19_a_bad_joint_is_a_config_problem(owner, make) -> None:  # noqa: A
     make(html, files=ARM)
     owner.frame.wait_for_function(
         "n => [...document.querySelectorAll('canvas-scene')].filter((e) => "
-        "e.shadowRoot.querySelector('.block-error')).length === n",
+        "e.shadowRoot?.querySelector('.block-error')).length === n",
         arg=len(BAD),
     )
     texts = owner.frame.evaluate(

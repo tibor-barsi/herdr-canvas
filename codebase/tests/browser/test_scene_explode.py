@@ -118,7 +118,7 @@ def test_scn_14_the_amount_survives_a_page_update_and_a_view(owner, make) -> Non
     made.rewrite(scene_page(PARTS, full=True, units="mm"))
     owner.frame.wait_for_function(
         "() => document.querySelector('canvas-scene').shadowRoot"
-        ".querySelector('.size-note').textContent.includes('mm')"
+        "?.querySelector('.size-note').textContent.includes('mm')"
     )
     assert corners(owner)[0] == [-6, 0, 0]
     assert shadow(owner, "[data-panel=explode]").is_visible()

@@ -17,7 +17,6 @@ import { CanvasModel } from "./model.js";
 import { CanvasPlot } from "./plot.js";
 import { CanvasProgress } from "./progress.js";
 import { CanvasReport } from "./report.js";
-import { CanvasScene } from "./scene.js";
 import { CanvasSource } from "./source.js";
 import { CanvasTable } from "./table.js";
 import { CanvasTextbox } from "./textbox.js";
@@ -32,7 +31,6 @@ const BLOCKS = {
   "canvas-plot": CanvasPlot,
   "canvas-image": CanvasImage,
   "canvas-model": CanvasModel,
-  "canvas-scene": CanvasScene,
   "canvas-ask": CanvasAsk,
   "canvas-do": CanvasDo,
   "canvas-report": CanvasReport,
@@ -49,4 +47,20 @@ const BLOCKS = {
 
 for (const [tag, block] of Object.entries(BLOCKS)) {
   if (!customElements.get(tag)) customElements.define(tag, block);
+}
+
+// canvas-scene is more than half of this code: only a page that has one loads it, also
+// when an update of the page brings the first one.
+function defineScene() {
+  if (!document.querySelector("canvas-scene")) return false;
+  import("./scene.js").then(({CanvasScene}) => {
+    if (!customElements.get("canvas-scene")) customElements.define("canvas-scene", CanvasScene);
+  });
+  return true;
+}
+
+if (!defineScene()) {
+  new MutationObserver((changes, observer) => {
+    if (defineScene()) observer.disconnect();
+  }).observe(document.documentElement, {childList: true, subtree: true});
 }

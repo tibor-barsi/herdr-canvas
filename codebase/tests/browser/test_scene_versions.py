@@ -251,7 +251,7 @@ def test_scn_18_camera_section_hidden_parts_and_colours_stay(owner, make) -> Non
     made.rewrite(versions_page(three))
     owner.frame.wait_for_function(
         "() => document.querySelector('canvas-scene').shadowRoot"
-        ".querySelectorAll('.version-steps button').length === 5"
+        "?.querySelectorAll('.version-steps button').length === 5"
     )
     wait_scene(owner)
     assert run(owner, "return el.feature('versions').label;") == "v1 → v2"
@@ -275,7 +275,7 @@ def test_scn_18_a_rewritten_version_or_part_file_is_compared_again(owner, make) 
         (made.folder / name).write_bytes(content)
         owner.frame.wait_for_function(
             "(text) => document.querySelector('canvas-scene').shadowRoot"
-            ".querySelector('.version-legend').textContent === text",
+            "?.querySelector('.version-legend').textContent === text",
             arg="".join(expected),
         )
 

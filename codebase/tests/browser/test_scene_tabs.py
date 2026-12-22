@@ -154,7 +154,7 @@ def test_scn_12_the_owners_changes_survive_a_page_update(owner, make) -> None:  
     made.rewrite(scene_page(PARTS, full=True, views=VIEWS, units="mm"))
     owner.frame.wait_for_function(
         "() => document.querySelector('canvas-scene').shadowRoot"
-        ".querySelector('.size-note').textContent.includes('mm')"
+        "?.querySelector('.size-note').textContent.includes('mm')"
     )
     settled(owner)
     assert pose(owner) == before and not info(owner)["post"]["visible"]

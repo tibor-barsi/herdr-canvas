@@ -177,7 +177,7 @@ def test_scn_10_look_and_section_survive_a_page_update(owner, make) -> None:  # 
     made.rewrite(scene_page(PARTS, full=True, units="mm"))
     owner.frame.wait_for_function(
         "() => document.querySelector('canvas-scene').shadowRoot"
-        ".querySelector('.size-note').textContent.includes('mm')"
+        "?.querySelector('.size-note').textContent.includes('mm')"
     )
     assert run(
         owner,

@@ -64,7 +64,7 @@ def wait_scene(owner, timeout: int = 60000, canvas_id: str = "scene") -> None:  
     """Wait until every part that has to load is loaded or has failed."""
     owner.frame.wait_for_function(
         "(id) => { const e = document.querySelector(`canvas-scene[data-canvas-id=${id}]`);"
-        " return !!(e && e.shadowRoot.querySelector('.viewer.ready')); }",
+        " return !!(e && e.shadowRoot?.querySelector('.viewer.ready')); }",
         arg=canvas_id,
         timeout=timeout,
     )
@@ -204,7 +204,7 @@ def test_scn_01_a_bad_config_shows_an_error_box_naming_the_problem(owner, make) 
     make(html, files={**FILES, "bad.json": '{"parts": [{"src": "z.txt"}]}'})
     owner.frame.wait_for_function(
         "document.querySelectorAll('canvas-scene').length === %d && [...document"
-        ".querySelectorAll('canvas-scene')].every((e) => e.shadowRoot.querySelector"
+        ".querySelectorAll('canvas-scene')].every((e) => e.shadowRoot?.querySelector"
         "('.block-error'))" % len(BAD_CONFIGS),
         timeout=30000,
     )
@@ -337,6 +337,24 @@ def test_scn_03_view_buttons_look_along_the_named_axes(owner, make, up, views) -
         "return new el.THREE.Vector3(0, 1, 0).applyQuaternion(el.camera.quaternion).toArray();",
     )
     assert screen_up[axis] == pytest.approx(1, abs=0.02)
+
+
+def test_scn_01_only_a_page_with_a_3d_view_loads_its_code(owner, make) -> None:  # noqa: ANN001
+    loaded = (
+        "() => performance.getEntriesByType('resource').map((e) => e.name)"
+        ".filter((name) => /blocks.scene/.test(name)).length"
+    )
+    text = block("canvas-textbox", "note", {"label": "Note"})
+    made = make(text, files=FILES)
+    owner.frame.wait_for_function("!!customElements.get('canvas-textbox')")
+    owner.page.wait_for_timeout(300)
+    assert owner.frame.evaluate(loaded) == 0
+    # An update of the page brings the first one, without a reload.
+    owner.frame.evaluate("window.__probe = 'alive'")
+    (made.folder / "page.html").write_text(text + scene_page(parts_of("a.stl")))
+    wait_scene(owner)
+    assert owner.frame.evaluate(loaded) > 10
+    assert owner.frame.evaluate("window.__probe") == "alive"
 
 
 def test_scn_03_reset_returns_to_the_initial_camera_and_fit_frames_the_visible_parts(
@@ -605,7 +623,7 @@ def test_scn_05_five_large_binary_stls_load_in_parallel_and_become_interactive(
     begin = time.monotonic()
     make(scene_page(parts_of(*files)), files=files)
     owner.frame.wait_for_function(
-        f"!!{SCENE} && !!{SCENE}.shadowRoot.querySelector('.viewer.interactive')"
+        f"!!{SCENE} && !!{SCENE}.shadowRoot?.querySelector('.viewer.interactive')"
     )
     wait_scene(owner, timeout=90000)
     elapsed = time.monotonic() - begin
