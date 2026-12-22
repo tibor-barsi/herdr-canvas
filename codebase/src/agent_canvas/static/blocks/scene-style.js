@@ -81,6 +81,9 @@ const CSS = `
 .scene.full .bar { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding: 6px 10px; }
 .scene.full .bar-view { top: 12px; right: 298px; max-width: calc(100% - 330px); }
 .scene.full.list-folded .bar-view { right: 160px; max-width: calc(100% - 180px); }
+/* an enlarged small view keeps its way back at the upper left */
+.scene.full:not(.page) .bar-view { max-width: calc(100% - 366px); }
+.scene.full:not(.page).list-folded .bar-view { max-width: calc(100% - 226px); }
 .scene.full .bar-use { bottom: 14px; left: 50%; transform: translateX(-50%); }
 .scene.full .scene-side { top: 12px; right: 12px; width: 274px; min-width: 0; padding: 10px 12px; }
 .scene.full.list-folded .scene-side { width: 136px; }
@@ -94,7 +97,9 @@ const CSS = `
 .scene.full .axis-cross { display: block; position: absolute; left: 14px; bottom: 10px; pointer-events: none; }
 .scene.full .axis-cross[hidden] { display: none; }
 .viewer.using canvas { cursor: crosshair; }
-.scene .viewer canvas:focus-visible { outline: 2px solid var(--ac-accent); outline-offset: -2px; }
+.scene { color-scheme: light dark; }
+.scene:not(.full) .viewer canvas:focus-visible { outline: 2px solid var(--ac-accent); outline-offset: -2px; }
+.scene.full .viewer canvas:focus-visible { outline: none; } /* the full view has the keys anyway */
 .pick-cross { position: absolute; top: 50%; width: 0; height: 0; pointer-events: none; }
 .pick-cross::before, .pick-cross::after {
   content: ""; position: absolute; background: var(--ac-accent);
@@ -145,6 +150,30 @@ const CSS = `
 .joint-row input[type="range"] { grid-column: 1 / -1; width: 100%; }
 .scene .joint-name { justify-self: start; overflow-wrap: anywhere; text-align: left; }
 .joint-row.selected .joint-name { border-color: var(--ac-accent); font-weight: 600; }
+
+/* labels (SCN-13) */
+.scene-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.scene-labels[hidden], .scene-label[hidden] { display: none; }
+.scene-labels svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scene-labels line { stroke: var(--ac-fg); stroke-width: 1.5; }
+.scene-labels circle { fill: var(--ac-fg); }
+.scene-label {
+  position: absolute; left: 0; top: 0; padding: 3px 8px; font-size: 13px; line-height: 18px;
+  white-space: nowrap; color: var(--ac-fg); background: var(--ac-surface);
+  border: 1px solid var(--ac-border); border-radius: 7px;
+}
+/* muted text keeps its contrast, the lead line and the dot fade */
+.scene-labels line.behind, .scene-labels circle.behind { opacity: .4; }
+.scene-label.behind { color: var(--ac-muted); border-style: dashed; }
+
+/* prepared views (SCN-12) */
+.view-tabs { display: none; }
+.scene.full .view-tabs {
+  position: absolute; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px; padding: 6px;
+  width: max-content; max-height: 30%; overflow-y: auto; background: var(--ac-surface);
+  border: 1px solid var(--ac-border); border-radius: 10px; box-shadow: 0 2px 10px rgb(0 0 0 / .18);
+}
+.scene.full .view-tabs[hidden] { display: none; }
 `;
 
 export const sceneSheet = new CSSStyleSheet();

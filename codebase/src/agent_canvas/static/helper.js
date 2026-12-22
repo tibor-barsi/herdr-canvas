@@ -980,6 +980,17 @@
       rect.left < viewport.width && rect.top < viewport.height;
   }
 
+  // A copy of the ``box`` (page pixels) of what ``context`` shows.
+  function cutOut(context, box) {
+    const {a: scale} = context.getTransform();
+    const patch = document.createElement("canvas");
+    patch.width = Math.max(1, Math.round(box.width * scale));
+    patch.height = Math.max(1, Math.round(box.height * scale));
+    patch.getContext("2d").drawImage(context.canvas, box.left * scale, box.top * scale,
+      box.width * scale, box.height * scale, 0, 0, patch.width, patch.height);
+    return patch;
+  }
+
   // Draw what snapdom cannot: blocks export their own image (``snapshot``), and
   // raw WebGL canvases are copied when their buffer was preserved. Others are
   // listed as warnings (DRAW-06, BLK-06).
@@ -991,8 +1002,18 @@
       owned.add(block);
       if (!isVisible(block.getBoundingClientRect(), viewport)) continue;
       try {
-        const {image, rect} = await block.snapshot();
+        const {image, rect, keep = []} = await block.snapshot();
+        // ``keep``: controls over the picture, drawn on the page already; put them back on top.
+        const patches = keep.map((box) => [box, cutOut(context, box)]);
         context.drawImage(image, rect.left, rect.top, rect.width, rect.height);
+        for (const [box, patch] of patches) {
+          context.save();
+          context.beginPath();
+          context.roundRect(box.left, box.top, box.width, box.height, box.radius);
+          context.clip();
+          context.drawImage(patch, box.left, box.top, box.width, box.height);
+          context.restore();
+        }
       } catch (error) {
         warnings.push({
           canvas_id: block.getAttribute("data-canvas-id"), selector: selectorOf(block),

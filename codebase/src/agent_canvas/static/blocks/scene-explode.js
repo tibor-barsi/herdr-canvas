@@ -1,12 +1,12 @@
 // The exploded view of canvas-scene (SCN-14). How far it is pulled apart (0 to 1) is kept
 // in ``state.explode``.
 import { h } from "./base.js";
+import { kindOf } from "./scene-names.js";
 import { ScenePanel } from "./scene-panel.js";
 
 const CENTRED = 0.01; // share of the model diagonal below which a part counts as central
 const SPREAD = 1.5; // spacing of central parts, in heights of the tallest of them
 
-const untrailed = (name) => name.replace(/[\s_\-.#(]*\d+\)?$/, "");
 const isVector = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
 
 function explodeProblem({explode, split}) {
@@ -65,6 +65,11 @@ export class SceneExplode {
     this.panel.sync();
   }
 
+  names() {
+    return this.view.entries.flatMap(({cfg: {raw}}) => (Array.isArray(raw.explode) ? []
+      : Object.keys(raw.explode || {}).map((name) => ['"explode"', name])));
+  }
+
   get explicit() {
     return this.view.entries.some((entry) => entry.cfg.raw.explode !== undefined);
   }
@@ -85,7 +90,7 @@ export class SceneExplode {
       for (const part of parts) {
         const given = part.entry.cfg.raw.explode;
         const by = Array.isArray(given) ? given
-          : given?.[part.name] ?? given?.[untrailed(part.name)];
+          : given?.[part.name] ?? given?.[kindOf(part.name)];
         if (by) moves.set(part, new THREE.Vector3(...by));
       }
       return moves;

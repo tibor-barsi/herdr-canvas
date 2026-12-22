@@ -1,6 +1,7 @@
 // Moving the joints of a mechanism in canvas-scene (SCN-19). The values the owner set and
 // the selected joint are kept in ``state.motion``.
 import { h } from "./base.js";
+import { isNamed } from "./scene-names.js";
 import { ScenePanel } from "./scene-panel.js";
 
 const PERIOD = 4000; // ms for one sweep there and back
@@ -109,6 +110,10 @@ export class SceneMotion {
     this.panel.sync();
   }
 
+  names() {
+    return this.joints.flatMap((joint) => joint.parts.map((name) => [`joint "${joint.name}"`, name]));
+  }
+
   buildRows() {
     this.rows.clear();
     this.list.replaceChildren(...this.joints.map((joint) => {
@@ -169,7 +174,7 @@ export class SceneMotion {
     for (const part of view.parts) {
       let total = null;
       this.joints.forEach((joint, index) => {
-        if (!joint.parts.includes(part.name) && !joint.parts.includes(part.group)) return;
+        if (!isNamed(joint.parts, part)) return;
         total = total ? total.multiply(matrices[index]) : matrices[index].clone();
       });
       if (!total && !part.offsets.has("motion")) continue;
