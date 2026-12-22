@@ -89,6 +89,7 @@
    *
    * ``spec``: ``number`` the comment will get, ``kind``, ``label``, ``rect``
    * (the shape in the container's pixels), ``onSave(text)`` and ``onClose()``;
+   * ``spot``, the line that tells what lies there in a 3D view (SCN-17);
    * ``text`` and ``title`` when an existing comment is edited.
    * Enter saves a non-empty text, Shift+Enter makes a new line, Esc closes only
    * the box (its text is discarded). Returns ``{element, close, note}``.
@@ -115,6 +116,7 @@
     const note = make("div", "note");
     note.setAttribute("role", "status");
     box.append(head, field, note, foot);
+    if (spec.spot) head.after(make("div", "spot", spec.spot));
     box.style.visibility = "hidden";
     container.append(box);
 
@@ -349,6 +351,8 @@
     }
     const quote = comment.anchor && comment.anchor.quote;
     if (!folded && comment.kind === "text" && quote) entry.append(make("div", "q", `“${quote}”`));
+    const spot = comment.data && comment.data.spot;
+    if (!folded && spot) entry.append(make("div", "q", spot));
     if (!folded) entry.append(make("div", "tx", comment.text));
     if (!folded) for (const reply of comment.replies || []) entry.append(replyBlock(reply));
     if (comment.pending) return entry;

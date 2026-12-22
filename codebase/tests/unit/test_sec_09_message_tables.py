@@ -68,7 +68,7 @@ LIMITS = {
     "report": "MAX_MESSAGE_BYTES", "reload": "MAX_MESSAGE_BYTES",
     "navigate": "MAX_MESSAGE_BYTES", "action": "MAX_MESSAGE_BYTES",
     "emit": "MAX_MESSAGE_BYTES", "key": "MAX_MESSAGE_BYTES", "drag-notice": "100",
-    "capture-result": "MAX_SCREENSHOT_MESSAGE_BYTES",
+    "capture-result": "MAX_SCREENSHOT_MESSAGE_BYTES", "comment-start": "100",
     "comment-selection": "MAX_MESSAGE_BYTES", "comment-marker": "MAX_MESSAGE_BYTES",
     "comment-lost": "MAX_MESSAGE_BYTES",
     "comment-picture": "MAX_SCREENSHOT_MESSAGE_BYTES",

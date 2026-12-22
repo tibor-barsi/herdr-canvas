@@ -106,9 +106,15 @@
   }
 
   // Data coordinates over a plot (ANC-05): the plot's id and a number or a
-  // [min, max] pair per axis.
+  // [min, max] pair per axis. Over a 3D view (SCN-17): its id and one line of text with
+  // the parts and the place; part names come from files, so it is clipped page text.
   function cleanData(raw) {
     if (!raw || typeof raw !== "object") return null;
+    const canvasId = typeof raw.canvas_id === "string" ? raw.canvas_id.slice(0, 200) : null;
+    if (typeof raw.spot === "string") {
+      const spot = raw.spot.replace(/[\s\p{C}«»]+/gu, " ").trim().slice(0, 500);
+      return spot ? {canvas_id: canvasId, spot} : null;
+    }
     const axis = (value) => {
       if (Array.isArray(value)) {
         const pair = value.map((v) => finite(v, -Infinity, Infinity));
@@ -119,7 +125,7 @@
     const x = axis(raw.x);
     const y = axis(raw.y);
     if (x === null || y === null) return null;
-    return {canvas_id: typeof raw.canvas_id === "string" ? raw.canvas_id.slice(0, 200) : null, x, y};
+    return {canvas_id: canvasId, x, y};
   }
 
   /**
@@ -269,6 +275,14 @@
       renderCommentPanel();
     }
 
+    // A page's own button for a comment (SCN-17): comment mode with that kind. A page
+    // cannot disturb a comment that is already being made.
+    function onCommentStart(message) {
+      if (commentMode) return;
+      setCommentKind(message.kind);
+      setCommentMode(true);
+    }
+
     // ``C`` and the keys that follow its rules (SES-11); the key rules (not while
     // editing, forwarded from the frame) are applied by the caller. True when handled.
     function commentKey(key, mods = {}) {
@@ -392,7 +406,7 @@
       const row = entry.getBoundingClientRect();
       const box = window.commentsUi.openCommentBox(main, {
         number, kind: found.kind, title: "Edit comment", text: found.text,
-        label: window.commentsUi.anchorLabel(found),
+        label: window.commentsUi.anchorLabel(found), spot: found.data && found.data.spot,
         rect: {x: commentPanel.getBoundingClientRect().left - area.left, y: row.top - area.top, w: 0, h: row.height},
         async onSave(text) {
           const result = await ownerEdit(number, {text});
@@ -642,6 +656,7 @@
         number: isOffline() || commentOutbox.size() ? "…" : shownComments().next, kind: selection.kind,
         label: selection.kind === "text" ? anchor.quote.slice(0, 80)
           : window.commentsUi.anchorLabel({kind: selection.kind, target: selection.target}),
+        spot: selection.data && selection.data.spot,
         rect, onSave: (text) => saveComment(selection, text),
         onClose: () => boxClosed(selection),
       });
@@ -758,7 +773,7 @@
         const version = await shownVersion(tab, page);
         const shownRecord = {
           n: "…", pending: true, kind: selection.kind, text, status: "draft", sent: null,
-          anchor: selection.anchor, target: selection.target, replies: [],
+          anchor: selection.anchor, target: selection.target, data: selection.data, replies: [],
         };
         const result = await commentOutbox.submit(`/api/sessions/${encodeURIComponent(tab.id)}/comments`, {
           page, kind: selection.kind, text, anchor: selection.anchor, target: selection.target,
@@ -788,7 +803,7 @@
     return {
       commentPages, commentTokens, requestComments, renderCommentPanel, addSavedRecord, commentKey,
       unsentComments, commentsOf, onCommentsMessage, commentsPageChanged, commentsVersionChanged,
-      commentsOnReady, onCommentSelection, onCommentPicture, onCommentMarker, onCommentLost,
+      commentsOnReady, onCommentStart, onCommentSelection, onCommentPicture, onCommentMarker, onCommentLost,
       commentModeOn: () => commentMode, updateCommentUi, commentPanelKey,
     };
   }

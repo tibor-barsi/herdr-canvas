@@ -35,6 +35,8 @@ const FRAME_MESSAGES = new Map([
   ["capture-result", {limit: MAX_SCREENSHOT_MESSAGE_BYTES, hidden: false,
     fields: ["id", "ok", "viewport", "warnings", "png", "error"],
     handle: (m) => window.drawUi.onCaptureResult(m)}],
+  // a page's own button for a comment (SCN-17); the owner still draws and writes it
+  ["comment-start", {limit: 100, hidden: false, fields: ["kind"], handle: (m) => onCommentStart(m)}],
   // The comment layer's reports (COM-18, SEC-09): a selection, a marker click, the
   // anchors it did not find again and the picture of a selection (the screenshot limit).
   ["comment-selection", {limit: MAX_MESSAGE_BYTES, hidden: false,
@@ -1582,7 +1584,7 @@ function commentsArrived(message, before) {
 const {
   commentPages, commentTokens, requestComments, renderCommentPanel, addSavedRecord, commentKey,
   unsentComments, commentsOf, onCommentsMessage, commentsPageChanged, commentsVersionChanged,
-  commentsOnReady, onCommentSelection, onCommentPicture, onCommentMarker, onCommentLost,
+  commentsOnReady, onCommentStart, onCommentSelection, onCommentPicture, onCommentMarker, onCommentLost,
   commentModeOn, updateCommentUi, commentPanelKey,
 } = window.createCommentFeature({
   main, activeTab, poolOf, viewing: () => viewing, isOffline: () => hubOffline, commentOutbox,
