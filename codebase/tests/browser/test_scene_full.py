@@ -14,7 +14,6 @@ from helpers import decode_png
 from .scene_fixtures import box_stl
 from .support import call
 from .test_scene_block import (
-    button,
     direction,
     info,
     keep_picture,
@@ -171,7 +170,7 @@ def test_scn_10_look_and_section_survive_a_page_update(owner, make) -> None:  # 
     wait_scene(owner)
     shadow(owner, "[data-menu=Look]").click()
     shadow(owner, "[data-scene-tool='look.perspective']").click()
-    button(owner, "X").click()
+    shadow(owner, "[aria-label='Section plane X']").click()
     made.rewrite(scene_page(PARTS, full=True, units="mm"))
     owner.frame.wait_for_function(
         "() => document.querySelector('canvas-scene').shadowRoot"
