@@ -1255,7 +1255,8 @@ export class CanvasScene extends CanvasBlock {
 
   // The keyboard's click: the active tool or mark mode acts at the middle of the free view.
   pickCentre() {
-    if (!this.state.marking && !this.state.tool && !this.pointing) return;
+    if (!this.state.marking && !this.state.tool && !this.pointing
+      && !this.features.some((f) => f.probing)) return;
     const rect = this.canvas.getBoundingClientRect();
     const x = (rect.width - this.covered) / 2;
     this.cross.hidden = false;
@@ -1268,7 +1269,7 @@ export class CanvasScene extends CanvasBlock {
       this.markAt(event);
       return;
     }
-    const feature = this.activeFeature;
+    const feature = this.activeFeature || this.features.find((f) => f.probing);
     if (feature && feature.click) feature.click(this.pick(event), event);
   }
 
