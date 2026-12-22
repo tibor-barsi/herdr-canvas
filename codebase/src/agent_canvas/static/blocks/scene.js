@@ -1405,6 +1405,12 @@ export class CanvasScene extends CanvasBlock {
   /** The viewer as an image, for screenshots (WebGL is not captured by snapdom). */
   async snapshot() {
     this.draw();
-    return {image: this.canvas, rect: this.canvas.getBoundingClientRect()};
+    const rect = this.canvas.getBoundingClientRect();
+    const image = h("canvas", {width: this.canvas.width, height: this.canvas.height});
+    const context = image.getContext("2d");
+    context.drawImage(this.canvas, 0, 0);
+    context.scale(image.width / rect.width, image.height / rect.height);
+    for (const feature of this.features) if (feature.paint) feature.paint(context);
+    return {image, rect};
   }
 }

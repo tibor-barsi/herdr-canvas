@@ -7,7 +7,7 @@
 // drawing), ``click(picked, event)`` (a click on the view while one of its ``use`` tools is
 // active; true when used), ``hover(event)`` (the pointer moves while its tool is active),
 // ``key(name, argument)`` (a key ``scene.NAME[:ARGUMENT]``; true when used), ``capture()`` and ``restore(saved)`` (its share of a prepared
-// view) and ``dispose()``.
+// view), ``paint(context)`` (its share of the snapshot, in CSS pixels) and ``dispose()``.
 import { SceneBed } from "./scene-bed.js";
 import { SceneChange } from "./scene-change.js";
 import { SceneExplode } from "./scene-explode.js";
