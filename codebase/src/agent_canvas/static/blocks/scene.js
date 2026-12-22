@@ -6,7 +6,9 @@ import { CanvasBlock, checkSchema, h, latchWheel } from "./base.js";
 import { markSprite, round } from "./model.js";
 import { FEATURES, featureKeys, featureProblem } from "./scene-features.js";
 import { PartList } from "./scene-list.js";
-import { fetchBytes, loadSceneLibs, parseFile, disposeObject, extensionOf } from "./scene-load.js";
+import {
+  fetchBytes, loadSceneLibs, parseFile, disposeObject, extensionOf, isClosed,
+} from "./scene-load.js";
 import { sceneSheet } from "./scene-style.js";
 import { SceneTools } from "./scene-tools.js";
 import { sheet } from "./style.js";
@@ -45,36 +47,6 @@ const stem = (src) => {
 
 const lighten = (rgb) => [rgb.r, rgb.g, rgb.b].map((c) => c + (1 - c) * CAP_LIGHTEN);
 const noRaycast = () => {};
-
-// True when every edge of the mesh is shared by an even number of triangles, so the
-// surface encloses a volume whose cut can be filled. Vertices are matched by position
-// (STL and STEP meshes repeat them per facet or face), rounded to a millionth of the size.
-function isClosed(geometry) {
-  const position = geometry.attributes.position;
-  geometry.computeBoundingSphere();
-  const step = (geometry.boundingSphere.radius || 1) * 1e-6;
-  const ids = new Map();
-  const vertex = new Uint32Array(position.count);
-  for (let i = 0; i < position.count; i++) {
-    const key = [position.getX(i), position.getY(i), position.getZ(i)]
-      .map((v) => Math.round(v / step)).join(",");
-    if (!ids.has(key)) ids.set(key, ids.size);
-    vertex[i] = ids.get(key);
-  }
-  const index = geometry.index ? geometry.index.array : null;
-  const count = index ? index.length : position.count;
-  const open = new Set();
-  for (let t = 0; t + 2 < count; t += 3) {
-    for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
-      const p = vertex[index ? index[t + a] : t + a];
-      const q = vertex[index ? index[t + b] : t + b];
-      const edge = Math.min(p, q) * ids.size + Math.max(p, q);
-      if (open.has(edge)) open.delete(edge);
-      else open.add(edge);
-    }
-  }
-  return open.size === 0;
-}
 
 // A small repeating tile of one diagonal line (white elsewhere), multiplied with the cap colour.
 function hatchTexture(THREE) {
