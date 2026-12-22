@@ -105,7 +105,8 @@ export class SceneLook {
         }
         this.edges.set(part, lines);
       }
-      const seeThrough = this.view.setting(part, "opacity") < 1;
+      const seeThrough = this.view.setting(part, "opacity") < 1
+        || this.view.painted(part, "opacity") < 1;
       for (const line of lines || []) {
         line.visible = on;
         line.material.color.set(seeThrough && this.view.isDark ? "#b9cbe4" : "#14171c");
