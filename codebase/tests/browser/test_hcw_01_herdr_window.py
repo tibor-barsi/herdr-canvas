@@ -80,8 +80,8 @@ def test_hcw_01_cards_and_focus_follow_herdr_both_ways(owner, tmp_path) -> None:
     # The hub's poll sends the herdr view: one space, two cards, the focused one shown.
     page.wait_for_selector(".hv-row .hv-name >> text=lab")
     page.wait_for_function("(id) => activeId === id", arg=a)
-    # Each project's pool holds a page, no pane holds it: "Not in Herdr" (A-1144).
-    assert page.locator(".hv-row .hv-name").all_inner_texts() == ["lab", "Not in Herdr"]
+    # Each project's pool holds a page, no pane holds it: the window lists no pool (A-1144).
+    assert page.locator(".hv-row .hv-name").all_inner_texts() == ["lab"]
     assert page.locator(".hv-card").count() == 2
     assert page.locator(f'.hv-card[data-session="{b}"] .hv-frame iframe').count() == 1
     assert page.locator(f'.hv-card[data-session="{a}"] .hv-frame iframe').count() == 0
