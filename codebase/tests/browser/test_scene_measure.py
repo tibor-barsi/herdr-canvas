@@ -341,3 +341,55 @@ def test_scn_16_hovering_200_000_triangles_stays_fast(owner, make) -> None:  # n
         )
         print(f"{name}: first hover {first:.0f} ms, then {hover:.0f} ms (median)")
         assert hover < 250
+
+
+def tube_stl(outer: float, inner: float, height: float, sides: int) -> bytes:
+    """A ring along z: a round plate with a hole through its middle."""
+
+    def point(radius: float, i: int, z: float) -> tuple:
+        a = 2 * math.pi * (i % sides) / sides
+        return (radius * math.cos(a), radius * math.sin(a), z)
+
+    triangles = []
+    for i in range(sides):
+        for r, turn in ((outer, False), (inner, True)):
+            a, b = point(r, i, 0), point(r, i + 1, 0)
+            c, d = point(r, i + 1, height), point(r, i, height)
+            if turn:
+                a, b, c, d = b, a, d, c
+            triangles += [_facet(a, b, c), _facet(a, c, d)]
+        for z, turn in ((height, False), (0, True)):
+            a, b = point(inner, i, z), point(outer, i, z)
+            c, d = point(outer, i + 1, z), point(inner, i + 1, z)
+            if turn:
+                b, d = d, b
+            triangles += [_facet(a, b, c), _facet(a, c, d)]
+    return _stl(triangles)
+
+
+def test_scn_16_the_rim_of_a_hole_gives_the_hole_diameter(owner, make) -> None:  # noqa: ANN001
+    files = {"ring.stl": tube_stl(10, 4, 5, 40)}
+    start(owner, make, files=files, parts=[{"src": "ring.stl"}])
+    assert snap_at(owner, [0, 0, 5]) == "centre"
+    click_at(owner, [0, 4, 5])
+    owner.page.keyboard.press("Enter")
+    assert labels(owner) == ["Ø 8.00 mm"]
+
+
+def test_scn_16_a_flat_face_beside_a_rounding_is_still_flat(owner, make) -> None:  # noqa: ANN001
+    # A 20 mm block with one upright edge rounded with radius 5.
+    arc = [
+        (15 + 5 * math.cos(i * math.pi / 24), 15 + 5 * math.sin(i * math.pi / 24))
+        for i in range(13)
+    ]
+    block = prism_stl([(0, 0), (20, 0), *arc, (0, 20)], 20)
+    start(owner, make, files={"block.stl": block}, parts=[{"src": "block.stl"}])
+    for side, point in ((1, [20, 6, 8]), (-1, [0, 8, 12])):
+        run(
+            owner,
+            "el.camera.position.set(arg * 100, -30, 30).add(el.controls.target);"
+            " el.controls.update(); el.draw();",
+            side,
+        )
+        click_at(owner, point)
+    assert labels(owner)[0].startswith("faces 20.00 mm")
