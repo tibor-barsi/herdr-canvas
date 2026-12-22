@@ -33,19 +33,42 @@ def _stl(triangles: list[bytes]) -> bytes:
     )
 
 
-def box_stl(origin=(0.0, 0.0, 0.0), size=(10.0, 10.0, 10.0)) -> bytes:  # noqa: ANN001
-    """A binary STL box (12 triangles, outward winding) at ``origin``."""
+def _box_facets(origin, size, inward: bool = False, faces: int = 6) -> list[bytes]:  # noqa: ANN001
+    """The triangles of a box; ``faces`` < 6 leaves the last ones (the top first) open."""
     x0, y0, z0 = origin
     x1, y1, z1 = (origin[i] + size[i] for i in range(3))
     p = [(x, y, z) for z in (z0, z1) for y in (y0, y1) for x in (x0, x1)]
     quads = [
-        (0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4),
-        (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5),
+        (0, 2, 3, 1), (0, 1, 5, 4), (2, 6, 7, 3),
+        (0, 4, 6, 2), (1, 3, 7, 5), (4, 5, 7, 6),
     ]  # fmt: skip
     triangles = []
-    for a, b, c, d in quads:
+    for a, b, c, d in quads[:faces]:
+        if inward:
+            b, d = d, b
         triangles += [_facet(p[a], p[b], p[c]), _facet(p[a], p[c], p[d])]
-    return _stl(triangles)
+    return triangles
+
+
+def box_stl(origin=(0.0, 0.0, 0.0), size=(10.0, 10.0, 10.0)) -> bytes:  # noqa: ANN001
+    """A binary STL box (12 triangles, outward winding) at ``origin``."""
+    return _stl(_box_facets(origin, size))
+
+
+def hollow_box_stl(
+    origin=(0.0, 0.0, 0.0), size: float = 20.0, wall: float = 5.0
+) -> bytes:  # noqa: ANN001
+    """A closed cube of edge ``size`` with a cubic cavity inside (inward-facing walls)."""
+    inner = [c + wall for c in origin]
+    hole = (size - 2 * wall,) * 3
+    return _stl(
+        _box_facets(origin, (size,) * 3) + _box_facets(inner, hole, inward=True)
+    )
+
+
+def open_box_stl(origin=(0.0, 0.0, 0.0), size=(10.0, 10.0, 10.0)) -> bytes:  # noqa: ANN001
+    """A box surface without its top face: an open shell, not a closed solid."""
+    return _stl(_box_facets(origin, size, faces=5))
 
 
 def torus_stl(

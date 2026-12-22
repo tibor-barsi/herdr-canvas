@@ -15,6 +15,7 @@ const DEFAULT_HEIGHT = 480;
 const CLICK_DISTANCE = 4; // px between press and release that still counts as a click
 const FILL = 0.82; // share of the limiting view dimension that the parts fill
 const CAP_LIGHTEN = 0.3; // how far the cut faces are lightened towards white
+const HATCH_SPACING = 0.03; // hatch line spacing on cut faces, as a share of the model diagonal
 // Distinct, muted colours for parts that have none of their own (light and dark).
 const PALETTE = [
   "#4e79a7", "#f28e2b", "#59a14f", "#e15759", "#76b7b2", "#edc948", "#b07aa1", "#9c755f",
@@ -30,6 +31,61 @@ const stem = (src) => {
   const dot = name.lastIndexOf(".");
   return dot > 0 ? name.slice(0, dot) : name;
 };
+
+const lighten = (rgb) => [rgb.r, rgb.g, rgb.b].map((c) => c + (1 - c) * CAP_LIGHTEN);
+const noRaycast = () => {};
+
+// True when every edge of the mesh is shared by an even number of triangles, so the
+// surface encloses a volume whose cut can be filled. Vertices are matched by position
+// (STL and STEP meshes repeat them per facet or face), rounded to a millionth of the size.
+function isClosed(geometry) {
+  const position = geometry.attributes.position;
+  geometry.computeBoundingSphere();
+  const step = (geometry.boundingSphere.radius || 1) * 1e-6;
+  const ids = new Map();
+  const vertex = new Uint32Array(position.count);
+  for (let i = 0; i < position.count; i++) {
+    const key = [position.getX(i), position.getY(i), position.getZ(i)]
+      .map((v) => Math.round(v / step)).join(",");
+    if (!ids.has(key)) ids.set(key, ids.size);
+    vertex[i] = ids.get(key);
+  }
+  const index = geometry.index ? geometry.index.array : null;
+  const count = index ? index.length : position.count;
+  const open = new Set();
+  for (let t = 0; t + 2 < count; t += 3) {
+    for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+      const p = vertex[index ? index[t + a] : t + a];
+      const q = vertex[index ? index[t + b] : t + b];
+      const edge = Math.min(p, q) * ids.size + Math.max(p, q);
+      if (open.has(edge)) open.delete(edge);
+      else open.add(edge);
+    }
+  }
+  return open.size === 0;
+}
+
+// A small repeating tile of one diagonal line (white elsewhere), multiplied with the cap colour.
+function hatchTexture(THREE) {
+  const size = 16;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, size, size);
+  context.strokeStyle = "#7a7a7a";
+  context.lineWidth = 3;
+  context.beginPath();
+  for (const offset of [-size, 0, size]) { // the wrapped ends make the tile seamless
+    context.moveTo(offset, size);
+    context.lineTo(offset + size, 0);
+  }
+  context.stroke();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
 
 /** Problem text for one part entry of the config, or null. */
 function partProblem(part) {
@@ -182,11 +238,13 @@ export class CanvasScene extends CanvasBlock {
     this.autoFit = !state.view;
     this.cutOn = {value: 0};
     this.plane = new THREE.Plane();
+    this.hatch = hatchTexture(THREE);
+    this.capSlots = 0; // render order: each part's counters, then its cut face
 
     this.buildDom(wrapper);
     this.attach(wrapper); // the renderer measures the laid-out viewer
     this.renderer = new THREE.WebGLRenderer({
-      canvas: this.canvas, antialias: true, preserveDrawingBuffer: true,
+      canvas: this.canvas, antialias: true, preserveDrawingBuffer: true, stencil: true,
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.scene = new THREE.Scene();
@@ -293,7 +351,7 @@ export class CanvasScene extends CanvasBlock {
   makePart(entry, id, name, group) {
     return {
       entry, id, name, group, status: "pending", progress: 0, error: null,
-      object: null, materials: [], box: null, native: null,
+      object: null, materials: [], box: null, native: null, cap: null, counters: [],
     };
   }
 
@@ -346,6 +404,8 @@ export class CanvasScene extends CanvasBlock {
     disposeObject(part.object);
     part.object = null;
     part.materials = [];
+    part.cap = null;
+    part.counters = [];
   }
 
   // ---- loading (SCN-05) ----------------------------------------------------------------
@@ -456,10 +516,54 @@ export class CanvasScene extends CanvasBlock {
     this.scene.add(part.object);
     part.object.updateMatrixWorld(true);
     part.box = new this.THREE.Box3().setFromObject(part.object);
+    this.addCap(part);
     this.applyPart(part);
   }
 
-  // Remember the file's own look and let the cut faces show in a flat colour.
+  // The cut face of a closed part (stencil method): two invisible copies of each
+  // closed mesh count per pixel the surfaces behind the plane (back faces up, front
+  // faces down); a hatched quad on the plane fills the pixels where the count is not
+  // zero, which is where the plane lies inside the part. The stencil is cleared
+  // after each quad, so every part is counted on its own.
+  addCap(part) {
+    const THREE = this.THREE;
+    const closed = [];
+    part.object.traverse((node) => { if (node.isMesh && isClosed(node.geometry)) closed.push(node); });
+    if (!closed.length) return;
+    const order = 1 + 2 * this.capSlots++;
+    const counter = (side, op) => new THREE.MeshBasicMaterial({
+      side, colorWrite: false, depthWrite: false, depthTest: false, stencilWrite: true,
+      stencilFunc: THREE.AlwaysStencilFunc, stencilFail: op, stencilZFail: op, stencilZPass: op,
+    });
+    const back = counter(THREE.BackSide, THREE.IncrementWrapStencilOp);
+    const front = counter(THREE.FrontSide, THREE.DecrementWrapStencilOp);
+    for (const node of closed) {
+      for (const material of [back, front]) {
+        const mesh = new THREE.Mesh(node.geometry, material);
+        mesh.renderOrder = order;
+        mesh.raycast = noRaycast;
+        node.add(mesh);
+        part.counters.push(mesh);
+      }
+    }
+    const material = new THREE.MeshBasicMaterial({
+      map: this.hatch.clone(), side: THREE.DoubleSide, stencilWrite: true,
+      stencilFunc: THREE.NotEqualStencilFunc, stencilRef: 0,
+    });
+    // The quad lies on the plane itself: the section plane must not clip it.
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace("#include <clipping_planes_fragment>", "");
+    };
+    const cap = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
+    cap.renderOrder = order + 1;
+    cap.frustumCulled = false; // its stencil clear must run every frame
+    cap.raycast = noRaycast;
+    cap.onAfterRender = (renderer) => renderer.clearStencil();
+    part.object.add(cap);
+    part.cap = cap;
+  }
+
+  // Remember the file's own look and show the inside of a cut shell in a flat colour.
   prepareMaterial(material, entry) {
     const THREE = this.THREE;
     material.userData.nativeColour = material.color ? material.color.clone() : null;
@@ -525,9 +629,11 @@ export class CanvasScene extends CanvasBlock {
       material.opacity = effective;
       material.transparent = transparent;
       material.depthWrite = effective >= 1;
-      const rgb = material.color.getRGB({}, THREE.SRGBColorSpace);
-      material.userData.cap.value.set(
-        ...[rgb.r, rgb.g, rgb.b].map((c) => c + (1 - c) * CAP_LIGHTEN));
+      material.userData.cap.value.set(...lighten(material.color.getRGB({}, THREE.SRGBColorSpace)));
+    }
+    if (part.cap) {
+      const rgb = new THREE.Color(this.colourOf(part)).getRGB({}, THREE.SRGBColorSpace);
+      part.cap.material.color.setRGB(...lighten(rgb), THREE.SRGBColorSpace);
     }
   }
 
@@ -539,9 +645,9 @@ export class CanvasScene extends CanvasBlock {
   partsChanged() {
     if (!this.renderer) return;
     this.syncList();
+    this.updateClip(); // the hatch spacing in syncSection follows the diagonal
     this.syncSection();
     this.updateSizeNote();
-    this.updateClip();
     this.draw();
   }
 
@@ -737,6 +843,7 @@ export class CanvasScene extends CanvasBlock {
     this.renderer.clippingPlanes = active ? [this.plane] : [];
     if (!active) {
       this.sectionValue.textContent = "";
+      this.placeCaps();
       return;
     }
     const index = AXES.indexOf(section.axis);
@@ -749,6 +856,28 @@ export class CanvasScene extends CanvasBlock {
     this.sectionValue.textContent = `${section.axis.toUpperCase()} = ${Number(section.value.toPrecision(3))}${this.units ? ` ${this.units}` : ""}`;
     const normal = new this.THREE.Vector3().setComponent(index, section.flip ? 1 : -1);
     this.plane.set(normal, section.flip ? -section.value : section.value);
+    this.placeCaps();
+  }
+
+  // Put each part's cut face on the plane, or hide it: none without a section, and
+  // none on see-through parts, which stay see-through.
+  placeCaps() {
+    const THREE = this.THREE;
+    const {axis, value} = this.state.section;
+    this.parts.forEach((part, index) => {
+      const {cap} = part;
+      if (!cap) return;
+      const on = this.cutOn.value > 0.5 && part.materials.every((m) => !m.transparent);
+      cap.visible = on;
+      for (const counter of part.counters) counter.visible = on;
+      if (!on) return;
+      const size = part.box.getSize(new THREE.Vector3()).length() * 1.01;
+      part.box.getCenter(cap.position).setComponent(AXES.indexOf(axis), value);
+      cap.scale.set(size, size, 1);
+      cap.rotation.set(axis === "y" ? Math.PI / 2 : 0, axis === "x" ? Math.PI / 2 : 0, 0);
+      const repeat = size / ((this.diagonal || size) * HATCH_SPACING);
+      cap.material.map.repeat.set(index % 2 ? -repeat : repeat, repeat); // neighbours alternate
+    });
   }
 
   // ---- drawing -------------------------------------------------------------------------------
@@ -798,6 +927,7 @@ export class CanvasScene extends CanvasBlock {
     for (const entry of this.entries) this.removeEntry(entry);
     this.entries = [];
     this.clearSprites();
+    this.hatch.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.renderer = this.controls = this.observer = this.scheme = null;
