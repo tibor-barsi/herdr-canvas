@@ -186,3 +186,32 @@ def test_scn_19_a_joint_moves_a_group_and_a_kind_with_y_up(owner, make) -> None:
     wait_scene(owner)
     run(owner, "el.feature('motion').set('lift', 9);")
     assert run(owner, "return el.parts.map((p) => p.moved.elements[13]);") == [9, 9, 9]
+
+
+def test_scn_10_a_small_box_among_other_elements_enlarges_and_goes_back(
+    owner, make
+) -> None:  # noqa: ANN001
+    owner.page.set_viewport_size({"width": 1129, "height": 792})
+    config = {**SCENE, "full": False, "height": 300, "views": SCENE["views"][2:]}
+    files = {**FILES, "stress.json": json.dumps(STRESS).encode(), "plate.3mf": b"PK"}
+    page = (
+        '<title>Report</title><link rel="stylesheet" href="/static/kit/kit.css">'
+        f'<main class="page"><h1>Report</h1>{scene_page(PARTS, **config)}<p>Text below</p></main>'
+    )
+    make(page, files=files)
+    wait_scene(owner)
+    size = "const r = el.getBoundingClientRect(); return [r.left, r.top, r.right - innerWidth, r.bottom - innerHeight];"
+    small = run(owner, size)
+    assert run(owner, "return el.viewer.clientHeight;") == 300
+    left = run(
+        owner,
+        "const b = el.visibleBox(), c = el.canvas.getBoundingClientRect(); let x = 1e9;"
+        " for (const i of [b.min.x, b.max.x]) for (const j of [b.min.y, b.max.y]) for (const k of [b.min.z, b.max.z])"
+        "  x = Math.min(x, c.left + (new el.THREE.Vector3(i, j, k).project(el.camera).x + 1) / 2 * c.width);"
+        " return x - el.shadowRoot.querySelector('.result-card').getBoundingClientRect().right;",
+    )
+    assert left >= 0  # the scale stands beside the model
+    shadow(owner, ".enlarge").click()
+    assert run(owner, size) == [0, 0, 0, 0]
+    shadow(owner, ".enlarge").click()
+    assert run(owner, size) == pytest.approx(small, abs=1)

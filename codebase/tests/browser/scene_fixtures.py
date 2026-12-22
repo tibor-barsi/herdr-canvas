@@ -147,3 +147,39 @@ def two_solid_step() -> str:
     shifted = re.sub(r"#(\d+)", lambda m: f"#{int(m.group(1)) + count}", second)
     body = shifted.split("DATA;\n", 1)[1].rsplit("ENDSEC;", 1)[0]
     return first.replace("ENDSEC;\nEND-ISO", body + "ENDSEC;\nEND-ISO")
+
+
+def ball_stl(centre=(0.0, 0.0, 0.0), radius: float = 10.0, n: int = 24) -> bytes:  # noqa: ANN001
+    """A ball as CAD programs mesh it: with triangles without area at its poles."""
+
+    def point(i: int, j: int):  # noqa: ANN202
+        a, b = math.pi * i / n, 2 * math.pi * (j % n) / n
+        ring = 0.0 if i in (0, n) else math.sin(a)
+        unit = (ring * math.cos(b), ring * math.sin(b), math.cos(a))
+        return tuple(c + radius * u for c, u in zip(centre, unit, strict=True))
+
+    facets = []
+    for i in range(n):
+        for j in range(n):
+            p, q, r, s = (
+                point(i, j),
+                point(i + 1, j),
+                point(i + 1, j + 1),
+                point(i, j + 1),
+            )
+            facets += [_facet(p, q, r), _facet(p, r, s)]
+    return _stl(facets)
+
+
+def cracked_box_stl(size: float = 20.0, crack: float = 0.0005) -> bytes:
+    """A box whose bottom does not quite meet its walls: a hairline crack."""
+    box = _box_facets((0.0, 0.0, 0.0), (size, size, size), faces=5)
+    missing = _box_facets((0.0, 0.0, 0.0), (size, size, size))[len(box) :]
+    whole = b"".join(missing)
+    moved = []
+    for k in range(len(missing)):
+        values = list(struct.unpack_from("<12fH", whole, 50 * k))
+        for at in (3, 6, 9):
+            values[at] += crack
+        moved.append(struct.pack("<12fH", *values))
+    return _stl(box + moved)

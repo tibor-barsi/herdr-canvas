@@ -3,7 +3,10 @@
 `"full": true` lets the scene fill the page, with tools over the model. Start with
 `agent-canvas new NAME --template scene`, put the model files beside the page and
 describe them in `scene.json`. Give the page nothing else: the view covers it. A scene
-without `full` has a button (and the key `Z`) that enlarges it to the same view.
+without `full` is a box among the other elements of a page, `height` px tall, with the
+parts list, view buttons, section and Mark; its button (or the key `Z`) enlarges it to the
+same full view and back. Keys in the tag win over the file, so one file serves both:
+`{"src": "scene.json", "full": false, "height": 380}`.
 
 Leave a key out and its tool does not show. A wrong key, a name that fits no part or a
 missing file is reported in `errors`, so run `look` and read them.

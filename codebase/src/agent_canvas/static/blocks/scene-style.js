@@ -64,7 +64,10 @@ const CSS = `
 .feature-tools, .axis-cross { display: none; }
 .scene .viewer .enlarge[hidden] { display: none; }
 /* the element itself fills the page, so comments and screenshots find it there */
-:host(:state(full)) { display: block; position: fixed; inset: 0; z-index: 20; margin: 0; }
+:host(:state(full)) {
+  display: block; position: fixed; inset: 0; z-index: 20;
+  margin: 0 !important; width: auto !important; max-width: none !important; /* the page's own rules win without it */
+}
 .scene.full {
   position: absolute; inset: 0; display: block; background: var(--ac-subtle);
   border: 0; border-radius: 0; padding: 0;
@@ -206,6 +209,7 @@ const CSS = `
   background: var(--ac-surface); border: 1px solid var(--ac-border); border-radius: 10px;
 }
 .scene.full .result-card { left: 14px; }
+.scene:not(.full) .result-scale { height: 110px; }
 /* a bar group whose only button is hidden takes no room */
 .scene.full .bar-use .feature-tools:not(:has(> :not([hidden]))) { display: none; }
 .result-card[hidden], .result-max[hidden], .result-tip[hidden], .bed-note[hidden] { display: none; }

@@ -22,7 +22,9 @@ from helpers import decode_png, own_draft
 
 from .conftest import _launch_env
 from .scene_fixtures import (
+    ball_stl,
     box_stl,
+    cracked_box_stl,
     glb_cube,
     hollow_box_stl,
     open_box_stl,
@@ -478,6 +480,55 @@ def test_scn_04_an_open_shell_gets_no_cut_face(owner, make) -> None:  # noqa: AN
     wait_scene(owner)
     caps = run(owner, "return el.parts.map((p) => Boolean(p.cap));")
     assert caps == [False, True, True]
+
+
+def test_scn_04_collapsed_triangles_and_hairline_cracks_do_not_open_a_solid(
+    owner, make
+) -> None:  # noqa: ANN001
+    files = {
+        "ball.stl": ball_stl((0, 0, 0)),
+        "crack.stl": cracked_box_stl(),
+        "gap.stl": cracked_box_stl(crack=1.0),
+    }
+    make(scene_page(parts_of(*files)), files=files)
+    wait_scene(owner)
+    caps = run(owner, "return el.parts.map((p) => Boolean(p.cap));")
+    assert caps == [True, True, False]
+
+
+def test_scn_04_the_hatching_follows_the_wall_of_each_part(owner, make) -> None:  # noqa: ANN001
+    files = {
+        "beam.stl": box_stl((0, 0, 0), (30, 600, 30)),
+        "sheet.stl": box_stl((50, 0, 0), (100, 600, 2)),
+        "ball.stl": ball_stl((0, 300, 40), 6.0),
+    }
+    make(scene_page(parts_of(*files)), files=files)
+    wait_scene(owner)
+    shadow(owner, "button[aria-label='Section plane Y']").click()
+    spacing = run(
+        owner,
+        "return el.parts.map(({cap}) => cap.scale.x / cap.material.map.repeat.y);",
+    )
+    # Several lines across the beam (30 mm), the sheet (2 mm) and the ball (12 mm).
+    for lines, wall in zip(spacing, (30, 2, 12), strict=True):
+        assert wall / 10 < lines < wall / 2, spacing
+
+
+def test_scn_04_a_face_that_lies_in_the_section_plane_does_not_flicker(
+    owner, make
+) -> None:  # noqa: ANN001
+    # The upper box starts where the lower one ends, exactly in the plane.
+    files = {"low.stl": box_stl((0, 0, 0), (20, 20, 10))}
+    parts = [{"src": "low.stl", "colour": TEAL}]
+    make(scene_page([*parts, {"src": "up.stl"}]), files={**files, "up.stl": box_stl((0, 0, 10), (20, 20, 10))})  # fmt: skip
+    wait_scene(owner)
+    shadow(owner, "button[aria-label='Section plane Z']").click()
+    assert run(owner, "return el.state.section.value;") == pytest.approx(10)
+    shadow(owner, "button[aria-label='top view']").click()
+    plain, lines = hatched(centre_window(owner), TEAL_CAP)
+    assert plain > 0.3 and lines > 0.1, (plain, lines)  # all of it is a cut face
+    pixels = centre_window(owner)
+    assert not any(near(p, (0, 128, 128), 12) for p in pixels)  # none of the box's own
 
 
 def test_scn_04_section_range_follows_the_visible_parts(owner, make) -> None:  # noqa: ANN001

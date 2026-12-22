@@ -196,9 +196,48 @@ export function disposeObject(object) {
   });
 }
 
-// True when every edge of the mesh is shared by an even number of triangles, so the
-// surface encloses a volume whose cut can be filled. Vertices are matched by position
-// (STL and STEP meshes repeat them per facet or face), rounded to a millionth of the size.
+const CRACKS = 1e-4; // largest error of ``enclosed`` that still counts as a closed surface
+
+// Volume and area of a mesh, and how far it is from enclosing a volume (0: it does). For a
+// closed surface the area vectors add up to zero and the integral of x_i n_j over it is the
+// volume for i = j and zero otherwise (divergence theorem); a missing face breaks this, a
+// hairline crack between two faces hardly does.
+export function enclosed(geometry) {
+  const {array, itemSize} = geometry.attributes.position;
+  const index = geometry.index ? geometry.index.array : null;
+  geometry.computeBoundingSphere();
+  const {center, radius} = geometry.boundingSphere;
+  const centre = center.toArray();
+  const count = index ? index.length : array.length / itemSize;
+  const sum = [0, 0, 0];
+  const moments = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  let area = 0;
+  const p = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  for (let t = 0; t + 2 < count; t += 3) {
+    for (let k = 0; k < 3; k++) {
+      const at = (index ? index[t + k] : t + k) * itemSize;
+      for (let i = 0; i < 3; i++) p[k][i] = array[at + i] - centre[i];
+    }
+    const [a, b, c] = p;
+    const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const normal = [(uy * vz - uz * vy) / 2, (uz * vx - ux * vz) / 2, (ux * vy - uy * vx) / 2];
+    area += Math.hypot(...normal);
+    for (let j = 0; j < 3; j++) {
+      sum[j] += normal[j];
+      for (let i = 0; i < 3; i++) moments[3 * i + j] += ((a[i] + b[i] + c[i]) / 3) * normal[j];
+    }
+  }
+  const volume = (moments[0] + moments[4] + moments[8]) / 3;
+  const off = moments.map((m, k) => Math.abs(m - (k % 4 ? 0 : volume)));
+  const error = area ? Math.max(Math.hypot(...sum) / area, Math.max(...off) / (area * radius)) : 1;
+  return {volume: Math.abs(volume), area, error};
+}
+
+// True when the surface encloses a volume whose cut can be filled: every edge is shared by
+// an even number of triangles, or what is missing is no more than cracks. Vertices are
+// matched by position (STL and STEP meshes repeat them per facet or face), rounded to a
+// millionth of the size.
 export function isClosed(geometry) {
   const position = geometry.attributes.position;
   geometry.computeBoundingSphere();
@@ -218,10 +257,11 @@ export function isClosed(geometry) {
     for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
       const p = vertex[index ? index[t + a] : t + a];
       const q = vertex[index ? index[t + b] : t + b];
+      if (p === q) continue; // a triangle without area, as at the poles of a ball
       const edge = Math.min(p, q) * ids.size + Math.max(p, q);
       if (open.has(edge)) open.delete(edge);
       else open.add(edge);
     }
   }
-  return open.size === 0;
+  return open.size === 0 || enclosed(geometry).error < CRACKS;
 }

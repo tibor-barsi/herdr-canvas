@@ -8,7 +8,7 @@ import { FEATURES, featureKeys, featurePartProblem, featureProblem } from "./sce
 import { PartList } from "./scene-list.js";
 import { isNamed, kindOf } from "./scene-names.js";
 import {
-  fetchBytes, loadSceneLibs, parseFile, disposeObject, extensionOf, isClosed, readManifest,
+  fetchBytes, loadSceneLibs, parseFile, disposeObject, enclosed, extensionOf, isClosed, readManifest,
 } from "./scene-load.js";
 import { paintShapes } from "./scene-paint.js";
 import { sceneSheet } from "./scene-style.js";
@@ -21,8 +21,9 @@ const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 const DEFAULT_HEIGHT = 480;
 const CLICK_DISTANCE = 4; // px between press and release that still counts as a click
 const FILL = 0.82; // share of the limiting view dimension that the parts fill
+const CUT_TRACE = 3e-6; // offset of the drawn section plane from its value, as a share of the model diagonal
 const CAP_LIGHTEN = 0.3; // how far the cut faces are lightened towards white
-const HATCH_SPACING = 0.03; // hatch line spacing on cut faces, as a share of the model diagonal
+const HATCH_SPACING = 0.35; // hatch line spacing on a cut face, as a share of the part's mean wall
 // Distinct, muted colours for parts that have none of their own (light and dark).
 const PALETTE = [
   "#4e79a7", "#f28e2b", "#59a14f", "#e15759", "#76b7b2", "#edc948", "#b07aa1", "#9c755f",
@@ -54,22 +55,23 @@ const noRaycast = () => {};
 
 // A small repeating tile of one diagonal line (white elsewhere), multiplied with the cap colour.
 function hatchTexture(THREE) {
-  const size = 16;
+  const size = 64;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const context = canvas.getContext("2d");
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, size, size);
   context.strokeStyle = "#7a7a7a";
-  context.lineWidth = 3;
+  context.lineWidth = 11;
   context.beginPath();
-  for (const offset of [-size, 0, size]) { // the wrapped ends make the tile seamless
-    context.moveTo(offset, size);
-    context.lineTo(offset + size, 0);
+  for (const offset of [-size, 0, size]) { // longer than the tile, so that it repeats without a seam
+    context.moveTo(offset - size, 2 * size);
+    context.lineTo(offset + 2 * size, -size);
   }
   context.stroke();
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 8; // clear lines also on a face seen from the side
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
@@ -241,6 +243,7 @@ export class CanvasScene extends CanvasBlock {
     this.autoFit = !state.view;
     this.cutOn = {value: 0};
     this.plane = new THREE.Plane();
+    this.drawnPlane = this.plane.clone(); // what the picture is cut with, see syncSection
     this.hatch = hatchTexture(THREE);
     this.capSlots = 0; // render order: each part's counters, then its cut face
 
@@ -393,16 +396,16 @@ export class CanvasScene extends CanvasBlock {
   get free() {
     const {clientWidth: right, clientHeight: bottom} = this.viewer;
     const free = {left: 0, top: 0, right, bottom};
-    if (!this.isFull) return free;
     const base = this.viewer.getBoundingClientRect();
     const box = (selector) => {
       const r = this.viewWrapper.querySelector(selector).getBoundingClientRect();
       return r.width ? {left: r.left - base.left, right: r.right - base.left,
         top: r.top - base.top, bottom: r.bottom - base.top} : null;
     };
+    free.left = box(".result-card")?.right ?? 0;
+    if (!this.isFull) return right - free.left < 160 ? {...free, left: 0} : free;
     free.top = Math.max(0, ...[".bar-view", ".view-tabs"].map((bar) => box(bar)?.bottom ?? 0));
     free.bottom = box(".bar-use")?.top ?? bottom;
-    free.left = box(".result-card")?.right ?? 0;
     if (!this.state.listFolded) free.right = box(".scene-side")?.left ?? right;
     // A window too small for that keeps the whole view.
     const small = free.right - free.left < 160 || free.bottom - free.top < 160;
@@ -721,6 +724,17 @@ export class CanvasScene extends CanvasBlock {
     const closed = [];
     part.object.traverse((node) => { if (node.isMesh && isClosed(node.geometry)) closed.push(node); });
     if (!closed.length) return;
+    // The mean wall of the part: 2 V / A is the thickness of a plate and 2/3 R of a ball.
+    let volume = 0;
+    let area = 0;
+    for (const node of closed) {
+      const found = enclosed(node.geometry);
+      const scale = Math.cbrt(Math.abs(node.matrixWorld.determinant()));
+      volume += found.volume * scale ** 3;
+      area += found.area * scale ** 2;
+    }
+    const size = part.homeBox.getSize(new THREE.Vector3()).length();
+    part.wall = Math.max((2 * volume) / area, size / 500);
     const order = 1 + 2 * this.capSlots++;
     const counter = (side, op) => new THREE.MeshBasicMaterial({
       side, colorWrite: false, depthWrite: false, depthTest: false, stencilWrite: true,
@@ -848,7 +862,7 @@ export class CanvasScene extends CanvasBlock {
   partsChanged() {
     if (!this.renderer) return;
     this.syncList();
-    this.updateClip(); // the hatch spacing in syncSection follows the diagonal
+    this.updateClip();
     this.syncSection();
     this.updateSizeNote();
     for (const feature of this.features) if (feature.partsChanged) feature.partsChanged();
@@ -1067,7 +1081,7 @@ export class CanvasScene extends CanvasBlock {
     this.sectionSlider.disabled = !active;
     this.flipButton.disabled = !active;
     this.cutOn.value = active ? 1 : 0;
-    this.renderer.clippingPlanes = active ? [this.plane] : [];
+    this.renderer.clippingPlanes = active ? [this.drawnPlane] : [];
     if (!active) {
       this.sectionValue.textContent = "";
       this.placeCaps();
@@ -1081,8 +1095,11 @@ export class CanvasScene extends CanvasBlock {
       this.sectionSlider.value = String(Math.round(Math.min(Math.max(fraction, 0), 1) * 1000));
     }
     this.sectionValue.textContent = `${section.axis.toUpperCase()} = ${Number(section.value.toPrecision(3))}${this.units ? ` ${this.units}` : ""}`;
-    const normal = new this.THREE.Vector3().setComponent(index, section.flip ? 1 : -1);
-    this.plane.set(normal, section.flip ? -section.value : section.value);
+    const side = section.flip ? 1 : -1;
+    this.plane.set(new this.THREE.Vector3().setComponent(index, side), -side * section.value);
+    // Drawn a trace inside the kept side: a face that lies in the plane is cut, it does not flicker.
+    this.cutAt = section.value + side * (this.diagonal || 1) * CUT_TRACE;
+    this.drawnPlane.set(this.plane.normal, -side * this.cutAt);
     this.placeCaps();
   }
 
@@ -1090,7 +1107,7 @@ export class CanvasScene extends CanvasBlock {
   // none on see-through parts, which stay see-through.
   placeCaps() {
     const THREE = this.THREE;
-    const {axis, value} = this.state.section;
+    const {axis} = this.state.section;
     this.parts.forEach((part, index) => {
       const {cap} = part;
       if (!cap) return;
@@ -1099,7 +1116,7 @@ export class CanvasScene extends CanvasBlock {
       for (const counter of part.counters) counter.visible = on;
       if (!on) return;
       const size = part.box.getSize(new THREE.Vector3()).length() * 1.01;
-      part.box.getCenter(cap.position).setComponent(AXES.indexOf(axis), value);
+      part.box.getCenter(cap.position).setComponent(AXES.indexOf(axis), this.cutAt);
       cap.scale.set(size, size, 1);
       cap.rotation.set(axis === "y" ? Math.PI / 2 : 0, axis === "x" ? Math.PI / 2 : 0, 0);
       // The quad is placed in model coordinates, its parent may have been moved or turned.
@@ -1107,7 +1124,7 @@ export class CanvasScene extends CanvasBlock {
       cap.updateMatrix();
       cap.matrix.premultiply(part.object.matrixWorld.clone().invert());
       cap.updateMatrixWorld(true);
-      const repeat = size / ((this.diagonal || size) * HATCH_SPACING);
+      const repeat = size / (part.wall * HATCH_SPACING);
       cap.material.map.repeat.set(index % 2 ? -repeat : repeat, repeat); // neighbours alternate
     });
   }
