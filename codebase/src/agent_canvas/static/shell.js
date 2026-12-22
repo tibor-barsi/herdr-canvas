@@ -1044,6 +1044,10 @@ function windowKey(key, mods = {}) {
   // In comment mode a key of the comment keys is theirs (KMAP-04: the vim L is also the lasso).
   if (commentModeOn() && actions.some((a) => keyMap.scopeOf(a) === "comment")) return false;
   for (const action of actions) {
+    if (keyMap.scopeOf(action) === "scene") { // the page knows whether a 3D view takes it
+      postToFrame({type: "scene-key", action: action.slice("scene.".length)});
+      continue;
+    }
     const [name, argument] = action.split(":");
     const handler = name.startsWith("comment.") ? () => commentPanelKey(name.slice(8)) : WINDOW_ACTIONS[name];
     if (handler && handler(argument) !== false) return true;

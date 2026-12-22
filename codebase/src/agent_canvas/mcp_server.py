@@ -226,8 +226,8 @@ def create_server() -> MCPServer:
     ) -> CallToolResult:
         """Write a page from a template into the page folder.
 
-        Templates: compare, results, run, geometry, cards. By default your private
-        draft `name`.TAG.draft.html is written (`look` at it, then `show` with
+        Templates: compare, results, run, geometry, scene, cards. By default your
+        private draft `name`.TAG.draft.html is written (`look` at it, then `show` with
         `publish`); `force` overwrites a draft. With `draft` false, `name`.html is
         written, and never over a page that exists.
         Without `name` and `template` the templates are listed.

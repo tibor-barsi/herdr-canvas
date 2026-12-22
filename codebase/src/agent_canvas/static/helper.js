@@ -688,6 +688,7 @@
     ["comment-mode", {fields: ["on", "kind"], handle: setCommentMode}],
     ["keys", {fields: ["keys"],
               handle: (message) => { forwardKeys = Array.isArray(message.keys) ? message.keys : []; }}],
+    ["scene-key", {fields: ["action"], handle: (message) => sceneKey(message.action)}],
     ["frame-hidden", {fields: [], handle: frameHidden}],
     ["comment-markers", {fields: ["markers", "selected"], handle: toLayer}],
     ["comment-hover", {fields: ["token"], handle: toLayer}],
@@ -902,16 +903,46 @@
   // page while it is being edited, so that text-field undo keeps working.
   // The keys come from the shell's key map (KMAP-03): ``{key, ctrl, shift, comment}``.
   let forwardKeys = [];
+  const pressed = (b, event) => b.key === event.key && b.ctrl === event.ctrlKey &&
+    b.alt === event.altKey && (b.key.length === 1 || b.shift === event.shiftKey);
+
+  // The 3D view that takes the "scene" keys (SCN-11): the one that fills the page, else the
+  // one with the focus; none while commenting.
+  function activeScene() {
+    if (mode.on) return null;
+    const scenes = [...document.querySelectorAll("canvas-scene")];
+    return scenes.find((s) => s.isFull) || scenes.find((s) => s === document.activeElement) || null;
+  }
+
+  function sceneKey(action) {
+    const scene = typeof action === "string" ? activeScene() : null;
+    return Boolean(scene && scene.key(action));
+  }
+
+  // A focused slider, checkbox or button keeps the keys it uses itself.
+  function controlUses(key) {
+    const element = deepActiveElement();
+    if (!element || !["INPUT", "BUTTON", "SELECT"].includes(element.tagName)) return false;
+    return key === "Enter" || key === " " || (element.tagName !== "BUTTON" && key.startsWith("Arrow"));
+  }
+
+  function takeSceneKey(event) {
+    if (event.metaKey || isEditing() || controlUses(event.key)) return false;
+    const hit = forwardKeys.find((b) => b.scene && pressed(b, event));
+    return Boolean(hit) && sceneKey(hit.scene);
+  }
   function isShortcut(event) {
     if (event.metaKey) return false;
     const editing = isEditing();
-    return forwardKeys.some((b) => b.key === event.key && b.ctrl === event.ctrlKey &&
-      b.alt === event.altKey &&
-      (b.key.length === 1 || b.shift === event.shiftKey) && (b.ctrl || b.alt || !editing) &&
+    return forwardKeys.some((b) => !b.scene && pressed(b, event) && (b.ctrl || b.alt || !editing) &&
       (!b.comment || mode.on) && (!b.cursor || (mode.on && Boolean(window.agentCanvas.commentLayer?.cursorActive()))));
   }
 
   window.addEventListener("keydown", (event) => {
+    if (takeSceneKey(event)) {
+      event.preventDefault();
+      return;
+    }
     if (!isShortcut(event)) return;
     event.preventDefault();
     post({

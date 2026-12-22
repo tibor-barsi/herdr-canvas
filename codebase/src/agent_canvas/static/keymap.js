@@ -9,7 +9,7 @@
 const keyMap = (function () {
   // Scope: "window" keys also work from inside the page frame; "comment" keys only in comment
   // mode (also forwarded); "cursor" keys only while the keyboard cursor of a comment is on
-  // (also forwarded); "help" and "contents" keys only in that dialog. A key is the ``event.key``
+  // (also forwarded); "scene" keys only on a page whose 3D view fills it or has the focus; "help" and "contents" keys only in that dialog. A key is the ``event.key``
   // name with ``Ctrl+``, ``Alt+`` or ``Shift+`` in front; a letter is case-sensitive, so both
   // cases are listed. The ``:N`` actions are the numbered entries.
   const ACTIONS = {};
@@ -71,6 +71,48 @@ const keyMap = (function () {
   add("contents.next", "contents", "Table of contents", "next heading");
   add("contents.prev", "contents", "Table of contents", "previous heading");
   add("contents.close", "contents", "Table of contents", "close without moving");
+  // "scene" keys work on a page with a 3D view that fills it or has the focus (SCN-11).
+  const SCENE = "3D view";
+  add("scene.view:iso", "scene", SCENE, "view from the corner");
+  for (const side of ["top", "front", "side"]) add(`scene.view:${side}`, "scene", SCENE, `view from the ${side}`);
+  add("scene.reset", "scene", SCENE, "back to the first view");
+  add("scene.fit", "scene", SCENE, "fit the visible parts");
+  for (const side of ["left", "right", "up", "down"]) {
+    add(`scene.turn:${side}`, "scene", SCENE, `turn the model ${side}`);
+    add(`scene.pan:${side}`, "scene", SCENE, `move the model ${side}`);
+  }
+  add("scene.zoom:in", "scene", SCENE, "zoom in");
+  add("scene.zoom:out", "scene", SCENE, "zoom out");
+  add("scene.enlarge", "scene", SCENE, "full view / back to the page");
+  add("scene.list", "scene", SCENE, "parts list: fold / open");
+  add("scene.section", "scene", SCENE, "section: X, Y, Z, off");
+  add("scene.section.flip", "scene", SCENE, "section: keep the other side");
+  add("scene.section.less", "scene", SCENE, "section: move back");
+  add("scene.section.more", "scene", SCENE, "section: move forward");
+  add("scene.look.edges", "scene", SCENE, "part edges on / off");
+  add("scene.look.grid", "scene", SCENE, "floor grid on / off");
+  add("scene.look.perspective", "scene", SCENE, "perspective on / off");
+  add("scene.mark", "scene", SCENE, "mark mode on / off");
+  add("scene.marks.clear", "scene", SCENE, "clear the marks");
+  add("scene.pick", "scene", SCENE, "use the active tool at the cross in the middle");
+  add("scene.tab:next", "scene", SCENE, "next prepared view");
+  add("scene.tab:prev", "scene", SCENE, "previous prepared view");
+  add("scene.labels", "scene", SCENE, "labels on / off");
+  add("scene.explode:more", "scene", SCENE, "pull the parts further apart");
+  add("scene.explode:less", "scene", SCENE, "bring the parts together");
+  add("scene.select", "scene", SCENE, "part data tool on / off");
+  add("scene.measure", "scene", SCENE, "measure tool on / off");
+  add("scene.measure.clear", "scene", SCENE, "clear the measurements");
+  add("scene.change", "scene", SCENE, "ask for a change: circle a spot");
+  add("scene.versions:next", "scene", SCENE, "next model version or comparison");
+  add("scene.versions:prev", "scene", SCENE, "previous model version or comparison");
+  add("scene.motion.play", "scene", SCENE, "play / stop the motion");
+  add("scene.motion.joint", "scene", SCENE, "next joint");
+  add("scene.motion.less", "scene", SCENE, "move the joint back");
+  add("scene.motion.more", "scene", SCENE, "move the joint forward");
+  add("scene.results", "scene", SCENE, "next result, then none");
+  add("scene.results.exaggerate", "scene", SCENE, "exaggerate the displacement on / off");
+  add("scene.bed", "scene", SCENE, "print bed on / off");
   const HELP = "This overview";
   add("help.up", "help", HELP, "previous action");
   add("help.down", "help", HELP, "next action");
@@ -110,7 +152,12 @@ const keyMap = (function () {
   const isBinding = (value) => typeof value === "string" && BINDING.test(value);
   const scopeOf = (action) => ACTIONS[action][0];
   // Keys of one context cannot both be used for two actions; the other contexts never meet.
-  const contextOf = (action) => (["window", "comment", "cursor"].includes(scopeOf(action)) ? "window" : scopeOf(action));
+  // The 3D view hands its keys back while commenting, so those two never meet either.
+  const MEETS = {
+    window: ["window", "comment", "cursor", "scene"], comment: ["window", "comment", "cursor"],
+    cursor: ["window", "comment", "cursor"], scene: ["window", "scene"],
+  };
+  const meet = (a, b) => (MEETS[scopeOf(a)] || [scopeOf(a)]).includes(scopeOf(b));
 
   // The binding string of a key press, or null for a modifier alone.
   function bindingOf(key, mods = {}) {
@@ -151,13 +198,16 @@ const keyMap = (function () {
     is(action, event.key, {ctrl: event.ctrlKey, shift: event.shiftKey, alt: event.altKey});
   const actionsOf = (key, mods = {}) => [...table.keys()].filter((id) => is(id, key, mods));
 
-  // What the page frame forwards to the shell: the window, comment-mode and cursor keys.
+  // What the page frame forwards to the shell: the window, comment-mode and cursor keys;
+  // the "scene" keys carry their action, which the frame gives to its 3D view.
   function forwarded() {
     const out = [];
     for (const [id, {parsed}] of table) {
       const scope = scopeOf(id);
       if (scope === "window" || scope === "comment" || scope === "cursor") {
         for (const p of parsed) out.push({...p, comment: scope === "comment", cursor: scope === "cursor"});
+      } else if (scope === "scene") {
+        for (const p of parsed) out.push({...p, scene: id.slice("scene.".length)});
       }
     }
     return out;
@@ -206,7 +256,7 @@ const keyMap = (function () {
   function clashes(action, list) {
     const found = new Map();
     for (const id of Object.keys(ACTIONS)) {
-      if (id === action || contextOf(id) !== contextOf(action)) continue;
+      if (id === action || !meet(id, action)) continue;
       const same = table.get(id).list.filter((b) => list.some((n) => canon(n) === canon(b)));
       if (same.length) found.set(id, same);
     }

@@ -454,7 +454,9 @@ def test_chk_17_the_render_wrapper_is_inert_while_it_exists(owner, make) -> None
 # ---- the kit templates, as the owner would get them from `new` ---------------------
 
 
-@pytest.mark.parametrize("template", ["compare", "results", "run", "geometry", "cards"])
+@pytest.mark.parametrize(
+    "template", ["compare", "results", "run", "geometry", "scene", "cards"]
+)
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_chk_18_a_template_draft_reports_only_its_placeholders(
     owner, make, template: str, scheme: str

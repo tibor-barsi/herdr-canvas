@@ -39,8 +39,8 @@ const CSS = `
   display: grid; align-items: center; column-gap: 6px; min-height: 26px;
   border-bottom: 1px solid var(--ac-border);
 }
-.part-row { grid-template-columns: 16px 16px minmax(0, 1fr) 72px; padding-left: 18px; }
-.group-row { grid-template-columns: 16px 16px minmax(0, 1fr) 72px; font-weight: 600; }
+.part-row { grid-template-columns: 16px 16px minmax(0, 1fr) 20px 64px; padding-left: 18px; }
+.group-row { grid-template-columns: 16px 16px minmax(0, 1fr) 20px 64px; font-weight: 600; }
 .part-row input[type="checkbox"], .group-row input[type="checkbox"] {
   width: 14px; height: 14px; margin: 0; padding: 0; accent-color: var(--ac-accent);
 }
@@ -50,6 +50,65 @@ const CSS = `
 }
 .chevron svg { fill: var(--ac-muted); display: block; }
 .chevron[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.scene .fold-list {
+  all: unset; box-sizing: border-box; cursor: default; display: block; width: 100%;
+}
+.see-through {
+  display: flex; padding: 1px !important; border: 0 !important; background: none !important;
+  color: var(--ac-muted);
+}
+.see-through[aria-pressed="true"] { color: var(--ac-accent) !important; }
+
+/* tools of the full view; a small view shows only its own (SCN-10) */
+.scene .bar { display: contents; }
+.feature-tools, .axis-cross { display: none; }
+.scene .viewer .enlarge[hidden] { display: none; }
+/* the element itself fills the page, so comments and screenshots find it there */
+:host(:state(full)) { display: block; position: fixed; inset: 0; z-index: 20; margin: 0; }
+.scene.full {
+  position: absolute; inset: 0; display: block; background: var(--ac-subtle);
+  border: 0; border-radius: 0; padding: 0;
+}
+.scene.full .scene-main, .scene.full .viewer { position: absolute; inset: 0; }
+.scene.full .viewer { border: 0; border-radius: 0; }
+/* the lower right corner belongs to the window's own Send button */
+.scene.full .enlarge { top: 14px; right: auto; left: 14px; z-index: 2; opacity: 1; }
+.scene.full .feature-tools:not(:empty) { display: flex; gap: 4px; align-items: center; }
+.scene.full .bar, .scene.full .scene-side {
+  position: absolute; z-index: 2; background: var(--ac-surface); color: var(--ac-fg);
+  border: 1px solid var(--ac-border); border-radius: 10px; box-shadow: 0 2px 10px rgb(0 0 0 / .18);
+}
+.scene.full .bar { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding: 6px 10px; }
+.scene.full .bar-view { top: 12px; right: 298px; max-width: calc(100% - 330px); }
+.scene.full.list-folded .bar-view { right: 160px; max-width: calc(100% - 180px); }
+.scene.full .bar-use { bottom: 14px; left: 50%; transform: translateX(-50%); }
+.scene.full .scene-side { top: 12px; right: 12px; width: 274px; min-width: 0; padding: 10px 12px; }
+.scene.full.list-folded .scene-side { width: 136px; }
+.scene.full .part-list { max-height: calc(100vh - 110px); }
+.scene.full .fold-list { cursor: pointer; }
+.scene.full .fold-list h3::after { content: " ▾"; color: var(--ac-muted); }
+.scene.full.list-folded .fold-list h3::after { content: " ▸"; }
+.scene.full .fold-list:focus-visible { outline: 2px solid var(--ac-accent); border-radius: 4px; }
+.scene.full .size-note { position: absolute; left: 104px; bottom: 22px; }
+.scene.full .scene-status { left: 50%; bottom: 70px; }
+.scene.full .axis-cross { display: block; position: absolute; left: 14px; bottom: 10px; pointer-events: none; }
+.scene.full .axis-cross[hidden] { display: none; }
+.viewer.using canvas { cursor: crosshair; }
+.scene .viewer canvas:focus-visible { outline: 2px solid var(--ac-accent); outline-offset: -2px; }
+.pick-cross { position: absolute; top: 50%; width: 0; height: 0; pointer-events: none; }
+.pick-cross::before, .pick-cross::after {
+  content: ""; position: absolute; background: var(--ac-accent);
+}
+.pick-cross::before { left: -9px; top: -1px; width: 18px; height: 2px; }
+.pick-cross::after { left: -1px; top: -9px; width: 2px; height: 18px; }
+.menu { position: relative; }
+.menu-items {
+  position: absolute; top: calc(100% + 8px); left: 0; display: grid; gap: 4px; padding: 6px;
+  min-width: 130px; background: var(--ac-surface); border: 1px solid var(--ac-border);
+  border-radius: 8px; box-shadow: 0 2px 10px rgb(0 0 0 / .18);
+}
+.menu-items[hidden] { display: none; }
+.menu-items button { text-align: left; }
 .section-extra { display: contents; }
 .section-extra[hidden] { display: none; }
 .swatch {
