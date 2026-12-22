@@ -127,6 +127,24 @@ const CSS = `
 .part-bar { grid-column: 1 / -1; height: 2px; background: transparent; }
 .part-bar > div { height: 100%; width: 0; background: var(--ac-accent); }
 .part-row[data-status="ready"] .part-bar, .part-row[data-status="pending"] .part-bar { display: none; }
+
+/* panels under the view bar: explode (SCN-14) and motion (SCN-19) */
+.scene-panel {
+  position: absolute; top: calc(100% + 8px); right: -1px; width: 260px; box-sizing: border-box;
+  max-height: calc(100vh - 200px); overflow-y: auto; padding: 8px 10px; font-size: 13px;
+  background: var(--ac-surface); color: var(--ac-fg); border: 1px solid var(--ac-border);
+  border-radius: 10px; box-shadow: 0 2px 10px rgb(0 0 0 / .18);
+}
+.scene-panel[hidden] { display: none; }
+.scene .menu-items { z-index: 1; }
+.panel-row { display: flex; gap: 8px; align-items: center; }
+.panel-row input[type="range"] { flex: 1; }
+.panel-value { min-width: 4em; text-align: right; font-variant-numeric: tabular-nums; }
+.motion-joints { display: grid; gap: 6px; margin-bottom: 8px; }
+.joint-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; }
+.joint-row input[type="range"] { grid-column: 1 / -1; width: 100%; }
+.scene .joint-name { justify-self: start; overflow-wrap: anywhere; text-align: left; }
+.joint-row.selected .joint-name { border-color: var(--ac-accent); font-weight: 600; }
 `;
 
 export const sceneSheet = new CSSStyleSheet();

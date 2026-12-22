@@ -44,6 +44,7 @@ NOT_MESSAGES = {
     "blocks/model.js": {"button"},
     "blocks/plot.js": {"button", "text"},
     "blocks/progress.js": {"button"},
+    "blocks/scene-explode.js": {"range"},
     "blocks/scene-list.js": {"button", "checkbox", "color", "range"},
     "blocks/scene-tools.js": {"button"},
     "blocks/scene.js": {"button", "range"},
