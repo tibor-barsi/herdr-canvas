@@ -187,6 +187,7 @@ Your own set is a small file, `~/.config/agent-canvas/keys/<name>.toml`.
 
 ## More
 
+- [CHANGELOG.md](CHANGELOG.md): what is new in each version
 - [docs/install.md](docs/install.md): every setting, running it as a service,
   upgrading, several machines
 - [docs/opencode.md](docs/opencode.md): use with opencode
