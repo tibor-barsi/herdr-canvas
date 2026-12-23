@@ -46,6 +46,21 @@ file names are still `agent_canvas` / `agent-canvas`.
 - If headless Chromium fails on missing `.so` files, see `tests/browser/conftest.py`;
   after a Playwright upgrade run `uv run playwright install chromium-headless-shell`.
 
+## Versions
+
+- A change a user notices gets a line under "Unreleased" in `CHANGELOG.md`, in the same
+  pull request, in words for users; tests and inner changes get none.
+- `0.N.P`: N for new features, P for fixes only. The owner approves each number and its
+  notes before anything is published.
+- A release, from `codebase/` on a branch of `origin/main`:
+  1. `uv run python scripts/release.py 0.5.0` (number in every file, notes dated), the
+     gate, one commit `release: 0.5.0`, pull request, merge.
+  2. `uv run python scripts/release.py --notes 0.5.0 > notes.md`, then
+     `gh release create v0.5.0 --target MERGE_COMMIT --title "herdr-canvas 0.5.0"
+     --notes-file notes.md`. GitHub makes the tag; a tag made by hand would carry the
+     address of whoever made it.
+- A published version is never changed or moved; a mistake in it gets the next number.
+
 ## Conventions
 
 - Tests first; requirement IDs in test names (`test_hub_05_...`); markers

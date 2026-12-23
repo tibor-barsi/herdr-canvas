@@ -29,7 +29,12 @@ service when it is installed and enabled) and prints its state. Stop it with
 
 ## Upgrading
 
-After pulling a newer version (#57):
+[CHANGELOG.md](../CHANGELOG.md) lists what is new in each version, and
+`agent-canvas --version` says which one you have. `main` holds the newest state; for
+a numbered version, also to go back to an earlier one, check it out first:
+`git fetch --tags && git checkout v0.5.0` (`git checkout main` returns to the newest).
+
+After pulling a newer version or checking out another one (#57):
 
 1. Stop the hub with the old command (`agent-canvas stop`), or, if the service
    runs it, `systemctl --user stop agent-canvas`.
