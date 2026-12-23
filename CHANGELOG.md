@@ -6,6 +6,8 @@ in a version stand under "Unreleased".
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-23
+
 New:
 
 - **3D view over the full page.** A model fills the page or sits in a small box you
