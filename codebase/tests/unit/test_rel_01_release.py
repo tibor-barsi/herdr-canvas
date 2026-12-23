@@ -60,3 +60,15 @@ def test_rel_01_a_release_without_changes_is_refused(copy) -> None:
     release.prepare(copy, "99.0.0", "2026-12-23")
     with pytest.raises(SystemExit, match="nothing under Unreleased"):
         release.prepare(copy, "99.0.1", "2026-12-23")
+
+
+def test_rel_01_the_notes_have_no_line_end_inside_a_sentence(copy) -> None:
+    (copy / "CHANGELOG.md").write_text(
+        "# Changes\n\n## 1.0.0 - 2026-01-01\n\nNew:\n\n- One\n  two.\n- Three.\n\n"
+        "Before you\nupgrade.\n\n## 0.9.0 - 2025-01-01\n\nOld.\n"
+    )
+    assert release.notes(copy, "1.0.0") == (
+        "New:\n\n- One two.\n- Three.\n\nBefore you upgrade."
+    )
+    with pytest.raises(SystemExit, match="no part 2.0.0"):
+        release.notes(copy, "2.0.0")

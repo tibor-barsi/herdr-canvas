@@ -45,6 +45,16 @@ def parts(root: Path) -> dict[str, tuple[str, str]]:
     }
 
 
+def notes(root: Path, version: str) -> str:
+    """Return the changes of ``version`` with each paragraph and point on one line.
+
+    A GitHub release page shows every line end of its text as a line break.
+    """
+    if version not in parts(root):
+        raise SystemExit(f"CHANGELOG.md has no part {version}")
+    return re.sub(r"(?<!\n)\n *(?=[^\s-])", " ", parts(root)[version][1])
+
+
 def number(version: str) -> tuple[int, ...]:
     """Return ``1.2.3`` as numbers, so that 0.10.0 is newer than 0.9.0."""
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
@@ -76,9 +86,7 @@ def main() -> None:
     parser.add_argument("--notes", action="store_true", help="print its changes")
     args = parser.parse_args()
     if args.notes:
-        if args.version not in parts(ROOT):
-            raise SystemExit(f"CHANGELOG.md has no part {args.version}")
-        print(parts(ROOT)[args.version][1])
+        print(notes(ROOT, args.version))
         return
     prepare(ROOT, args.version, date.today().isoformat())
     print(f"herdr-canvas is now {args.version}")
